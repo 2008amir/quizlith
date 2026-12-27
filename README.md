@@ -1,10 +1,12 @@
-# CBS Quiz Answers
+# Quizlith-v2
 
-AI study assistant website and Chrome extension.
+.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
+
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/7544572a-98a6-41b0-955f-45be34d258da).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.

@@ -51,7 +51,7 @@ async function fetchForAccount(url, options) {
   // Read the body within the deadline too: headers alone do not finish a request.
   const response = new Response(await fetched.arrayBuffer(), { status: fetched.status, statusText: fetched.statusText, headers: fetched.headers });
   if (response.ok && url === ACCOUNT_URL && (!options.method || options.method === 'GET')) {
-    const data = await response.clone().json();
+    const data = await response.clone().json().catch(() => ({}));
     if (data.browserToken) await chrome.storage.local.set({ browserToken: data.browserToken });
     if (data.preferences) await chrome.storage.local.set({ humanTyping: data.preferences.human_typing, typingSpeed: data.preferences.typing_speed ?? 1.5, selectedTheme: data.preferences.theme, selectedProvider: data.preferences.ai_provider });
   }
@@ -60,8 +60,8 @@ async function fetchForAccount(url, options) {
 }
 async function usage() {
   const response = await apiFetch(ACCOUNT_URL);
-  const result = await response.json();
-  if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load remaining answers.');
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) throw new Error(result?.error || 'Unable to load remaining answers.');
   return result.usage;
 }
 async function authenticate(action, credentials = {}) {
@@ -70,7 +70,8 @@ async function authenticate(action, credentials = {}) {
       method: 'POST', credentials: 'include', cache: 'no-store', signal,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...credentials })
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
+    if (!result) throw new Error('The Quizlith website could not be reached. Please try again in a moment.');
     if (!response.ok || !result.success) throw new Error(result.error || 'Unable to sign in. Please try again.');
     await chrome.storage.local.remove(['lastResult', 'lastError']);
     await chrome.storage.local.set({ accountChangedAt: Date.now() });

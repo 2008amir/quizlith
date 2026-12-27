@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quizlith",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "incognito": "not_allowed",
   "description": "Quizlith — AI By CodeBreakers FLEX.",
   "permissions": [
@@ -37,7 +37,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://id-preview--c59ab4ee-e72c-5b2d-9e59-83920ed206a9.lovable.app/*"
+        "https://bright-idea-garden-293.lovable.app/*"
       ],
       "js": [
         "config.js",

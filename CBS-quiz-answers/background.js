@@ -12,7 +12,7 @@ chrome.runtime.onInstalled.addListener(details => {
     });
   });
 
-  if(details.reason === 'install') void chrome.tabs.create({url:`${CBS_SERVER_URL}/welcome`});
+  if(details.reason === 'install') void chrome.tabs.create({url:`${CBS_SERVER_URL}/`});
   void chrome.runtime.setUninstallURL(`${CBS_SERVER_URL}/goodbye`);
   console.log("CBS-quiz-answers installed.");
 });

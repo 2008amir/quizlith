@@ -35,7 +35,7 @@ describe("extension welcome and goodbye", () => {
   it("opens welcome only on first installation and registers goodbye", () => {
     const app = setup();
     app.installed({ reason: "install" });
-    expect(app.create).toHaveBeenCalledWith({ url: "https://app.test/welcome" });
+    expect(app.create).toHaveBeenCalledWith({ url: "https://app.test/" });
     expect(app.uninstall).toHaveBeenCalledWith("https://app.test/goodbye");
   });
   it("does not interrupt users with welcome on update", () => {

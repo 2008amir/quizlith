@@ -530,14 +530,39 @@ function cbsFindChoiceInput(option, optionIndex, optionCount, place) {
   return target;
 }
 
+// Follow a normal press without replacing the exam's own selection or keyboard handlers.
+function cbsPressChoice(target) {
+  const rect = target.getBoundingClientRect();
+  const init = { bubbles: true, cancelable: true, composed: true,
+    clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0 };
+  const pointer = (type, buttons) => {
+    if (typeof PointerEvent === 'function') target.dispatchEvent(new PointerEvent(type, {
+      ...init, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
+    }));
+  };
+  pointer('pointerdown', 1);
+  target.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
+  const focusTarget = target.closest('input, button, a[href], [tabindex], [role="radio"], [role="option"], [role="button"]') || target;
+  const temporaryTabIndex = !focusTarget.hasAttribute('tabindex') && focusTarget.tabIndex < 0;
+  if (temporaryTabIndex) focusTarget.setAttribute('tabindex', '-1');
+  focusTarget.focus({ preventScroll: true });
+  pointer('pointerup', 0);
+  target.dispatchEvent(new MouseEvent('mouseup', { ...init, buttons: 0 }));
+  // Repeated requests must not toggle an already selected checkbox off.
+  if (!(target instanceof HTMLInputElement && target.type === 'checkbox' && target.checked)) target.click();
+  // Removing tabindex while focused makes Chromium drop focus from custom cards.
+  if (temporaryTabIndex) focusTarget.addEventListener('blur', () => {
+    if (focusTarget.getAttribute('tabindex') === '-1') focusTarget.removeAttribute('tabindex');
+  }, { once: true });
+}
+
 // Tick the radio button or checkbox that belongs to the option.
 async function cbsSelectInput(option, optionIndex, optionCount, place, revision) {
   const target = cbsFindChoiceInput(option, optionIndex, optionCount, place);
   if (!target) return false;
 
   if (!await cbsMovePointer(target.closest('label') || target, revision)) return false;
-  target.focus({ preventScroll: true });
-  if (!target.checked) target.click();
+  cbsPressChoice(target);
   return true;
 }
 
@@ -584,7 +609,7 @@ async function cbsClickOptionElement(option, place, revision) {
   if (!best) return false;
 
   if (!await cbsMovePointer(best, revision)) return false;
-  best.click();
+  cbsPressChoice(best);
   return true;
 }
 
@@ -724,6 +749,7 @@ async function cbsRestoreSaved(revision, skipKey) {
   const page = cbsReadPage();
   const runs = cbsQuestionRuns(page);
   const before = cbsLastDetection;
+  const focusedBefore = document.activeElement;
   let restored = 0;
   try {
     for (const run of runs) {
@@ -749,7 +775,11 @@ async function cbsRestoreSaved(revision, skipKey) {
       if ((await applyAnswerToPage({ answer: saved.answer, options: saved.options, cursorMoving: cbsCursorMoving }, revision)).done) restored++;
     }
   } finally {
-    if (revision === cbsTypingRevision) cbsLastDetection = before;
+    if (revision === cbsTypingRevision) {
+      cbsLastDetection = before;
+      // Correcting older answers must not move keyboard navigation away from the current one.
+      if (focusedBefore instanceof HTMLElement && focusedBefore !== document.body && focusedBefore.isConnected) focusedBefore.focus({ preventScroll: true });
+    }
   }
   return restored;
 }

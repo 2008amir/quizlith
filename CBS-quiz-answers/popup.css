@@ -30,13 +30,12 @@ select { border: 1px solid var(--cbs-border); border-radius: 9px; background: va
 .password-input { position: relative; }
 .password-input input { padding-right: 44px; }
 .password-input button { position: absolute; right: 0; top: 0; bottom: 0; width: 40px; padding: 0; background: transparent; color: var(--cbs-muted); }
-.usage-section { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; margin-top: 16px; padding: 14px 12px 12px; border-radius: 16px; background: var(--cbs-card); border: 1px solid var(--cbs-border); }
+.usage-section { display: grid; grid-template-columns: minmax(0,1fr); align-items: center; gap: 10px; margin-top: 16px; padding: 14px 12px 12px; border-radius: 16px; background: var(--cbs-card); border: 1px solid var(--cbs-border); }
 .usage-counts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .usage-counts div { display: flex; flex-direction: column; gap: 5px; }
 .usage-counts strong { color: var(--cbs-accent); font-size: 19px; letter-spacing: -.5px; }
 .usage-counts span { color: var(--cbs-muted); font-size: 10px; line-height: 1.4; }
 .usage-section p { grid-column: 1/-1; font-size: 10px; color: var(--cbs-muted); margin: 2px 0 0; }
-#refreshUsageBtn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--cbs-accent); }
 #usageMessage { font-size: 10px; color: var(--cbs-muted); margin: 8px 2px 0; }
 .settings-section { display: grid; gap: 4px; margin-top: 14px; padding: 14px; border-radius: 16px; border: 1px solid var(--cbs-border); background: var(--cbs-card); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; font-size: 12px; cursor: pointer; }

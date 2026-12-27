@@ -366,8 +366,6 @@ async function refreshUsage() {
   if (!signedIn) return;
   const requestId = ++usageRequest;
   const message = document.getElementById("usageMessage");
-  const button = document.getElementById("refreshUsageBtn");
-  button.disabled = true;
   message.textContent = "Loading answer counts...";
   try {
     const response = await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`, { cache: "no-store" });
@@ -384,14 +382,8 @@ async function refreshUsage() {
     for (const id of ["remainingAnswers", "answersToday", "answersTotal"]) document.getElementById(id).textContent = "Retry";
     message.textContent = error.message || "Unable to load answer counts. Please try again.";
     throw error;
-  } finally {
-    if (requestId === usageRequest) button.disabled = false;
   }
 }
-document.getElementById("refreshUsageBtn").addEventListener("click", () => {
-  clearError();
-  void refreshUsage().catch(error => showError(error.message));
-});
 async function initializeAccount() {
   try {
     if (chrome.extension?.inIncognitoContext) {

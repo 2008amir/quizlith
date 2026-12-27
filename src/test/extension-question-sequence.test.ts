@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals(); });
+beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
+afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function detector() {
   vi.stubGlobal('CBSTheme', { subscribe: () => {} });
   vi.stubGlobal('chrome', { runtime: { onMessage: { addListener: () => {} } } });
@@ -14,6 +15,43 @@ function detector() {
   };
 }
 describe('one numbered question per extension request', () => {
+  it('presses a native option and leaves N available to the exam keyboard handler', async () => {
+    document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';
+    const target = document.querySelector('[value="B"]') as HTMLInputElement;
+    const events: string[] = [];
+    for (const name of ['mousedown', 'mouseup', 'click', 'change']) target.addEventListener(name, () => events.push(name));
+    const next = vi.fn();
+    target.closest('section')!.addEventListener('keydown', event => { if ((event as KeyboardEvent).key === 'n') next(); });
+    const app = detector(), question = app.analyzePage();
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(events).toEqual(['mousedown', 'mouseup', 'click', 'change']);
+    expect(document.activeElement).toBe(target);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    expect(next).toHaveBeenCalledOnce();
+  });
+  it('focuses custom option cards and does not intercept their N key', async () => {
+    document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><div role="radio" aria-checked="false"><span>A. Earth</span></div><div role="radio" aria-checked="false"><span>B. Mars</span></div></section>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 40 } as DOMRect);
+    const target = document.querySelectorAll('[role="radio"]')[1] as HTMLElement;
+    const next = vi.fn();
+    target.addEventListener('mousedown', () => target.setAttribute('data-pressed', 'true'));
+    target.addEventListener('click', () => target.setAttribute('aria-checked', 'true'));
+    target.addEventListener('keydown', event => { if (event.key === 'n') next(); });
+    const app = detector(), question = app.analyzePage();
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(target.getAttribute('data-pressed')).toBe('true');
+    expect(target.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(target);
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    expect(next).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+  it('keeps an already selected checkbox selected on another request', async () => {
+    document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="checkbox" value="A">A. Earth</label><label><input type="checkbox" value="B" checked>B. Mars</label></section>';
+    const app = detector(), question = app.analyzePage();
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect((document.querySelector('[value="B"]') as HTMLInputElement).checked).toBe(true);
+  });
   it('answers objective questions in page order, retries failures, and stops after the last', () => {
     document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label>A. Earth</label><label>B. Mars</label></section><section><h2>Question 2</h2><p>Which planet is largest?</p><label>A. Jupiter</label><label>B. Venus</label></section><p role="status">Ready</p>';
     const app = detector(); const first = app.analyzePage();
@@ -42,8 +80,11 @@ describe('one numbered question per extension request', () => {
     app.save(result); app.complete(first.questionKey);
     expect(app.analyzePage().question).toContain('largest');
     (document.querySelector('[name="q1"][value="A"]') as HTMLInputElement).click();
+    const currentChoice = document.querySelector('[name="q2"][value="A"]') as HTMLInputElement;
+    currentChoice.focus();
     expect(await app.restore()).toBe(1);
     expect((document.querySelector('[name="q1"][value="B"]') as HTMLInputElement).checked).toBe(true);
+    expect(document.activeElement).toBe(currentChoice);
     expect(app.analyzePage().question).toContain('largest');
     expect(await app.restore()).toBe(0);
     vi.restoreAllMocks();

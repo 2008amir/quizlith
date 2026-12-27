@@ -1,5 +1,10 @@
 # Current work
 
+## Keyboard-ready objective selection
+- [x] Remove manual answer-count reload while keeping automatic updates.
+- [x] Press native and custom choices normally and retain exam keyboard focus.
+- [x] Regression tests and Chromium simulations verify native/custom selection, immediate N navigation and automatic counts; extension 1.9.8 packaged. Real exam compatibility still requires the owner's Chrome check.
+
 ## Complete essay answers
 - [x] Strengthen shared essay instructions and allow enough output for all requested parts, including extension shortcuts.
 - [x] Both provider formats covered by regression tests; 108 tests passed. Real Test-page answers to both owner examples reviewed: separate noun explanations and an ordered Krebs-cycle explanation.

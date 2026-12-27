@@ -61,3 +61,10 @@ Gemini key is configured; answer-generation behaviour was not changed or exercis
 - [ ] Suggestions (Contacts page messages, confirmed) and Left complaints pages with unread counts and Mark as read.
 - [ ] Per-member support chatrooms with attachments; Support page in the member menu.
 - [ ] Tests and browser checks.
+
+## Extension shortcut and popup request
+- [x] Ctrl+Shift+2 page listener and duplicate-press protection.
+- [x] Single-question repeats, numbered sequence and restoration of changed saved options.
+- [x] Popup reduced to 336px with separate Question view, History link and compact header/counts.
+- [x] Shared human typing, speed and moving-arrow settings, including website control.
+- [x] Browser simulation verified trusted Ctrl+Shift+2, first/next questions, immediate correction, repeat requests, 336px layout, Question/Back, History and settings; 1.9.7 ZIP rebuilt. Native installation still waits on the owner’s browser.

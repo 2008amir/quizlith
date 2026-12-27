@@ -1129,3 +1129,9 @@ document.addEventListener('keydown', event => {
   event.stopPropagation();
   try { void chrome.runtime.sendMessage({ action: 'SOLVE_SHORTCUT' }).catch(() => {}); } catch { /* The extension was reloaded; reloading the page restores it. */ }
 }, true);
+
+// A person changed an already answered choice: keep the correct saved choice selected.
+document.addEventListener('change', event => {
+  if (!event.isTrusted || !cbsIsChoiceInput(event.target) || !cbsSavedAnswers.size) return;
+  void cbsRestoreSaved(cbsTypingRevision, null).catch(() => 0);
+}, true);

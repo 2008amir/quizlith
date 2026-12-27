@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN typing_speed numeric NOT NULL DEFAULT 1.5 CHECK (typing_speed IN (1,1.5,2,2.5,3));

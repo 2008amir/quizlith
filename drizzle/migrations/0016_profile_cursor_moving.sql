@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN cursor_moving boolean NOT NULL DEFAULT true;

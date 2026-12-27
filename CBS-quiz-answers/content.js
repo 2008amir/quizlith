@@ -17,6 +17,8 @@ const CBS_OPTION_BOX =
 let cbsLastDetection = null;
 // Advance only after a successful answer; failed requests retry the same question.
 const cbsAnsweredQuestions = new Set();
+// The correct answer saved for each answered question, to put it back if it is changed.
+const cbsSavedAnswers = new Map();
 let cbsQuestionPage = location.href;
 function cbsQuestionKey(number, text) { return `${number}:${cleanText(text)}`; }
 
@@ -240,12 +242,14 @@ function cbsParseQuestion(text) {
 
 // Picks the question the user is working on when the page shows several.
 function cbsPickRun(runs, page, selectedText) {
+  // A page with a single question is answered again on every request.
+  if (runs.length === 1) return runs[0];
   return runs.find(run => !cbsAnsweredQuestions.has(cbsQuestionKey(run.number, page.text.slice(run.start, run.end)))) || null;
 }
 
-function extractActiveQuestion(page, selectedText) {
+// The numbered questions on the page, in page order.
+function cbsQuestionRuns(page) {
   const headings = [...page.text.matchAll(/\bQuestion\s+(\d+)\b/gi)];
-  if (!headings.length) return null;
 
   // Headings that repeat the same number belong to one question.
   const runs = [];
@@ -266,8 +270,19 @@ function extractActiveQuestion(page, selectedText) {
     }
   });
 
+  return runs;
+}
+
+function extractActiveQuestion(page, selectedText) {
+  const runs = cbsQuestionRuns(page);
+  if (!runs.length) return null;
   const run = cbsPickRun(runs, page, selectedText);
   if (!run) return { finished: true };
+  return cbsDescribeRun(page, runs, run);
+}
+
+// One numbered question: its text, its choices and where they sit on the page.
+function cbsDescribeRun(page, runs, run) {
 
   // Start after the heading that is followed by the choices.
   let from = run.starts[0];
@@ -356,7 +371,7 @@ function getFallbackQuestion() {
 }
 
 function analyzePage() {
-  if (cbsQuestionPage !== location.href) { cbsAnsweredQuestions.clear(); cbsQuestionPage = location.href; }
+  if (cbsQuestionPage !== location.href) { cbsAnsweredQuestions.clear(); cbsSavedAnswers.clear(); cbsQuestionPage = location.href; }
   const selectedText = cleanText(
     window.getSelection()?.toString()
   );
@@ -366,7 +381,7 @@ function analyzePage() {
   let detected =
     extractActiveQuestion(page, selectedText) ||
     extractByOptions(page);
-  if (detected?.finished) { cbsLastDetection = null; return { success: false, error: 'All detected questions on this page have been answered.' }; }
+  if (detected?.finished) { cbsLastDetection = null; return { success: false, error: 'All detected questions on this page have been answered. Changed options are put back to the saved answers.' }; }
 
   if (!detected && selectedText.length >= 8) {
     // The highlighted text may hold the choices too.
@@ -475,8 +490,8 @@ function cbsOptionPlace(options, index) {
   return { root: root || document, box, element: nodes[index].parentElement };
 }
 
-// Tick the radio button or checkbox that belongs to the option.
-async function cbsSelectInput(option, optionIndex, optionCount, place, revision) {
+// The radio button or checkbox that belongs to the option.
+function cbsFindChoiceInput(option, optionIndex, optionCount, place) {
   let target = null;
 
   if (place.box) {
@@ -492,7 +507,7 @@ async function cbsSelectInput(option, optionIndex, optionCount, place, revision)
       ...place.root.querySelectorAll('input[type="radio"], input[type="checkbox"]')
     ].filter(input => !input.disabled && !cbsInPanel(input));
 
-    if (!inputs.length) return false;
+    if (!inputs.length) return null;
 
     const byLabel = inputs.filter(input => cbsSameOption(cbsInputLabel(input), option));
     if (byLabel.length === 1) target = byLabel[0];
@@ -512,6 +527,12 @@ async function cbsSelectInput(option, optionIndex, optionCount, place, revision)
     }
   }
 
+  return target;
+}
+
+// Tick the radio button or checkbox that belongs to the option.
+async function cbsSelectInput(option, optionIndex, optionCount, place, revision) {
+  const target = cbsFindChoiceInput(option, optionIndex, optionCount, place);
   if (!target) return false;
 
   if (!await cbsMovePointer(target.closest('label') || target, revision)) return false;
@@ -587,6 +608,8 @@ let cbsPointerAnimation = null;
 // the real one is hidden, a look-alike leaves from where it was, and the real one comes back
 // as soon as the mouse is moved again. Only one arrow is ever visible.
 let cbsMousePosition = null;
+// Members can turn the moving arrow off; answers are then selected straight away.
+let cbsCursorMoving = true;
 function cbsReleasePointer() {
   document.getElementById('quizlith-answer-pointer')?.remove();
   document.getElementById('quizlith-pointer-style')?.remove();
@@ -601,6 +624,7 @@ document.addEventListener('mousemove', event => {
 async function cbsMovePointer(target, revision) {
   if (!target?.isConnected || revision !== cbsTypingRevision) return false;
   target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  if (!cbsCursorMoving) { cbsReleasePointer(); return true; }
   const rect = target.getBoundingClientRect();
   const end = { x: Math.max(8, Math.min(window.innerWidth - 24, rect.left + Math.min(rect.width / 2, 28))), y: Math.max(8, Math.min(window.innerHeight - 28, rect.top + Math.min(rect.height / 2, 18))) };
   const start = cbsPointerPosition || cbsMousePosition || { x: window.innerWidth / 2, y: Math.max(30, window.innerHeight / 3) };
@@ -694,8 +718,45 @@ async function cbsFillAnswerBox(answer, humanTyping, revision, speed = 1.5) {
   return true;
 }
 
+// Put back the saved answer of every earlier question whose selected option was changed.
+async function cbsRestoreSaved(revision, skipKey) {
+  if (!cbsSavedAnswers.size) return 0;
+  const page = cbsReadPage();
+  const runs = cbsQuestionRuns(page);
+  const before = cbsLastDetection;
+  let restored = 0;
+  try {
+    for (const run of runs) {
+      if (revision !== cbsTypingRevision) break;
+      const key = cbsQuestionKey(run.number, page.text.slice(run.start, run.end));
+      const saved = cbsSavedAnswers.get(key);
+      if (!saved || key === skipKey) continue;
+      const detected = cbsDescribeRun(page, runs, run);
+      if (!detected || JSON.stringify(detected.options) !== JSON.stringify(saved.options)) continue;
+      const index = cbsMatchOption(saved.answer, saved.options);
+      if (index === -1) continue;
+      cbsLastDetection = { options: detected.options, nodes: detected.nodes, questionNode: detected.questionNode, answerRoot: detected.answerRoot };
+      const place = cbsOptionPlace(saved.options, index);
+      const input = cbsFindChoiceInput(cbsSplitOption(saved.options[index]), index, saved.options.length, place);
+      let changed = false;
+      if (input) changed = !input.checked;
+      else {
+        // Button or card choices: only those that say whether they are chosen can be checked.
+        const state = (place.box || place.element)?.closest('[aria-checked], [aria-selected], [aria-pressed]');
+        changed = Boolean(state) && ['aria-checked', 'aria-selected', 'aria-pressed'].some(name => state.getAttribute(name) === 'false');
+      }
+      if (!changed) continue;
+      if ((await applyAnswerToPage({ answer: saved.answer, options: saved.options, cursorMoving: cbsCursorMoving }, revision)).done) restored++;
+    }
+  } finally {
+    if (revision === cbsTypingRevision) cbsLastDetection = before;
+  }
+  return restored;
+}
+
 async function applyAnswerToPage(result, revision) {
   const options = result.options || [];
+  cbsCursorMoving = result.cursorMoving !== false;
 
   if (options.length) {
     const index = cbsMatchOption(result.answer, options);
@@ -1027,11 +1088,19 @@ chrome.runtime.onMessage.addListener(
       showFloatingPanel(result);
       if (result?.success && !result.loading && result.answer) {
         if (result.questionKey) cbsAnsweredQuestions.add(result.questionKey);
-        void applyAnswerToPage(result, revision).then(autoSelect => {
-          if (revision === cbsTypingRevision) showFloatingPanel({ ...result, autoSelect });
-        }).catch(() => {
-          if (revision === cbsTypingRevision) showFloatingPanel({ ...result, autoSelect: { done: false, message: 'Could not enter the answer. Please copy it from the panel.' } });
-        });
+        void (async () => {
+          let autoSelect;
+          try { autoSelect = await applyAnswerToPage(result, revision); }
+          catch { autoSelect = { done: false, message: 'Could not enter the answer. Please copy it from the panel.' }; }
+          if (revision !== cbsTypingRevision) return;
+          if (result.questionKey && (result.options || []).length) cbsSavedAnswers.set(result.questionKey, { answer: result.answer, options: result.options });
+          showFloatingPanel({ ...result, autoSelect });
+          const restored = await cbsRestoreSaved(revision, result.questionKey).catch(() => 0);
+          if (restored && revision === cbsTypingRevision) showFloatingPanel({ ...result, autoSelect: { ...autoSelect, message: `${autoSelect.message} ${restored === 1 ? '1 changed answer was' : `${restored} changed answers were`} put back.` } });
+        })();
+      } else if (result && !result.success && !result.loading && !result.signInRequired) {
+        // Nothing new to answer: still put back any saved answer that was changed.
+        void cbsRestoreSaved(revision, null).catch(() => 0);
       }
       sendResponse({ success: true });
       return true;
@@ -1051,3 +1120,12 @@ chrome.runtime.onMessage.addListener(
     return true;
   }
 );
+
+// Ctrl+Shift+2 on the page. Chrome only assigns the extension's own shortcut when it is first
+// installed and free, so the page listens for the keys as well.
+document.addEventListener('keydown', event => {
+  if (!event.isTrusted || event.repeat || !event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.code !== 'Digit2') return;
+  event.preventDefault();
+  event.stopPropagation();
+  try { void chrome.runtime.sendMessage({ action: 'SOLVE_SHORTCUT' }).catch(() => {}); } catch { /* The extension was reloaded; reloading the page restores it. */ }
+}, true);

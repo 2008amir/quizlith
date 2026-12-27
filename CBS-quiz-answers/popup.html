@@ -13,11 +13,8 @@
 
     <header class="header">
       <div class="brand">
-        <img class="logo" src="assets/favicon.png" width="44" height="44" alt="" />
-        <div>
-          <h1>Quizlith</h1>
-          <p>AI By CodeBreakers FLEX</p>
-        </div>
+        <img class="logo" src="assets/favicon.png" width="30" height="30" alt="" />
+        <h1>Quizlith</h1>
       </div>
       <div class="header-tools">
         <select id="theme" aria-label="Theme">
@@ -26,7 +23,6 @@
           <option value="glass">Glass</option>
         </select>
         <button id="signOutBtn" class="secondary-btn hidden">Sign out</button>
-        <span class="status" id="status">Sign in</span>
       </div>
     </header>
 
@@ -55,21 +51,44 @@
     </section>
 
     <div id="signedInSection" class="hidden">
+    <div id="homeView">
     <section class="usage-section">
-      <div><strong id="remainingAnswers">—</strong><span>Remaining answers</span></div>
-      <div><strong id="answersToday">—</strong><span>Total answers today</span></div>
-      <div><strong id="answersTotal">—</strong><span>Total answers</span></div>
+      <div class="usage-counts">
+        <div><strong id="remainingAnswers">—</strong><span>Remaining</span></div>
+        <div><strong id="answersToday">—</strong><span>Today</span></div>
+        <div><strong id="answersTotal">—</strong><span>Total</span></div>
+      </div>
+      <button id="refreshUsageBtn" class="secondary-btn" type="button" aria-label="Refresh answer counts" title="Refresh answer counts"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
       <p>15 free answers daily · Resets at midnight UTC</p>
     </section>
     <p id="usageMessage" role="status"></p>
-    <button id="refreshUsageBtn" class="secondary-btn" type="button">Refresh answer counts</button>
-    <p id="accountEmail" class="account-email"></p>
 
-    <section class="website-section">
-      <div><span class="section-kicker">ONE ACCOUNT. EVERYWHERE.</span><h3>Your study workspace</h3><p>Your saved website model is used here. Successful answers are saved to your website history.</p></div>
-      <div class="website-links"><button id="websiteSettingsBtn" class="link-btn" type="button">AI settings ↗</button><button id="websiteHistoryBtn" class="link-btn" type="button">Answer history ↗</button></div>
+    <section class="controls">
+      <button id="openQuestionBtn" class="primary-btn" type="button">Question</button>
+      <button id="websiteHistoryBtn" class="secondary-btn" type="button">History ↗</button>
     </section>
 
+    <section class="settings-section">
+      <h3>Settings</h3>
+      <label class="setting-row" for="humanTypingToggle"><span>Human-like typing</span><input id="humanTypingToggle" class="switch" type="checkbox" role="switch"></label>
+      <label class="setting-row" for="typingSpeedSelect"><span>Typing speed</span>
+        <select id="typingSpeedSelect">
+          <option value="1">Beginner · 1×</option>
+          <option value="1.5">2 Beginner · 1.5×</option>
+          <option value="2">Moderate · 2×</option>
+          <option value="2.5">Pro · 2.5×</option>
+          <option value="3">Legend · 3×</option>
+        </select>
+      </label>
+      <label class="setting-row" for="cursorMovingToggle"><span>Moving arrow</span><input id="cursorMovingToggle" class="switch" type="checkbox" role="switch"></label>
+      <p id="settingsMessage" role="status"></p>
+    </section>
+
+    <div class="account-row"><span id="accountEmail" class="account-email"></span><button id="websiteSettingsBtn" class="link-btn" type="button">AI settings ↗</button></div>
+    </div>
+
+    <div id="questionView" class="hidden">
+    <button id="backBtn" class="link-btn back-btn" type="button">← Back</button>
     <section class="controls study-actions">
       <button id="analyzeBtn" class="primary-btn">
         Analyse Current Page
@@ -112,6 +131,7 @@
         An explanation will appear here to help you understand the topic.
       </div>
     </section>
+    </div>
 
     </div>
 
@@ -119,7 +139,7 @@
 
     <footer>
       <span>AI By CodeBreakers FLEX</span>
-      <span>Version 1.9.3</span>
+      <span>Version 1.9.7</span>
     </footer>
 
   </main>

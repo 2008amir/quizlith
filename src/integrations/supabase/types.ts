@@ -418,6 +418,7 @@ export type Database = {
         Row: {
           ai_provider: string
           created_at: string
+          cursor_moving: boolean
           display_name: string
           human_typing: boolean
           id: string
@@ -429,6 +430,7 @@ export type Database = {
         Insert: {
           ai_provider?: string
           created_at?: string
+          cursor_moving?: boolean
           display_name?: string
           human_typing?: boolean
           id: string
@@ -439,6 +441,7 @@ export type Database = {
         Update: {
           ai_provider?: string
           created_at?: string
+          cursor_moving?: boolean
           display_name?: string
           human_typing?: boolean
           id?: string

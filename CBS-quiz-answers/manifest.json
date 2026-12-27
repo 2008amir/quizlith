@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Quizlith",
-  "version": "1.9.6",
+  "version": "1.9.7",
   "incognito": "not_allowed",
-  "description": "Quizlith — AI By CodeBreakers FLEX.",
+  "description": "Quizlith \u2014 AI By CodeBreakers FLEX.",
   "permissions": [
     "contextMenus",
     "activeTab",

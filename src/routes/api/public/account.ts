@@ -18,6 +18,9 @@ export const Route = createFileRoute("/api/public/account")({
           const preferences = z
             .object({
               theme: z.enum(["light", "dark", "glass"]).optional(),
+              humanTyping: z.boolean().optional(),
+              typingSpeed: z.number().refine((value) => [1, 1.5, 2, 2.5, 3].includes(value)).optional(),
+              cursorMoving: z.boolean().optional(),
             })
             .strict()
             .parse(await request.json());
@@ -26,10 +29,13 @@ export const Route = createFileRoute("/api/public/account")({
             .from("profiles")
             .update({
               ...(preferences.theme ? { theme: preferences.theme } : {}),
+              ...(preferences.humanTyping !== undefined ? { human_typing: preferences.humanTyping } : {}),
+              ...(preferences.typingSpeed !== undefined ? { typing_speed: preferences.typingSpeed } : {}),
+              ...(preferences.cursorMoving !== undefined ? { cursor_moving: preferences.cursorMoving } : {}),
             })
             .eq("id", userId);
           if (error)
-            throw new AccountError("Your appearance could not be saved. Please retry.", 503);
+            throw new AccountError("Your settings could not be saved. Please retry.", 503);
           return Response.json({ success: true }, { headers: accountCors(request) });
         } catch (error) {
           return Response.json(
@@ -49,7 +55,7 @@ export const Route = createFileRoute("/api/public/account")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: preferences, error } = await supabaseAdmin
             .from("profiles")
-            .select("theme,human_typing,typing_speed,ai_provider")
+            .select("theme,human_typing,typing_speed,cursor_moving,ai_provider")
             .eq("id", userId)
             .single();
           if (error)

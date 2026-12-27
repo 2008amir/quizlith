@@ -39,6 +39,7 @@ function Settings() {
   const [provider, setProvider] = useState(member.profile.ai_provider);
   const [typing, setTyping] = useState(member.profile.human_typing);
   const [typingSpeed, setTypingSpeed] = useState(member.profile.typing_speed);
+  const [cursorMoving, setCursorMoving] = useState(member.profile.cursor_moving);
   const [old, setOld] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -54,7 +55,7 @@ function Settings() {
     onSuccess: async (_result, variables) => {
       window.dispatchEvent(
         new CustomEvent("cbs-preferences-saved", {
-          detail: { theme: variables.data.theme, aiProvider: variables.data.aiProvider, humanTyping: variables.data.humanTyping, typingSpeed: variables.data.typingSpeed },
+          detail: { theme: variables.data.theme, aiProvider: variables.data.aiProvider, humanTyping: variables.data.humanTyping, typingSpeed: variables.data.typingSpeed, cursorMoving: variables.data.cursorMoving },
         }),
       );
       await client.invalidateQueries({ queryKey: ["member"] });
@@ -77,6 +78,7 @@ function Settings() {
         displayName: name,
         theme: theme as "dark" | "light" | "glass",
         humanTyping: typing,
+        cursorMoving,
         typingSpeed,
         aiProvider: provider as import("@/lib/quiz").Provider,
       },
@@ -114,6 +116,7 @@ function Settings() {
                     displayName: member.profile.display_name,
                     theme: value as "light" | "dark" | "glass",
                     humanTyping: typing,
+                    cursorMoving,
                     typingSpeed,
                     aiProvider: provider as import("@/lib/quiz").Provider,
                   },
@@ -142,6 +145,7 @@ function Settings() {
                     displayName: member.profile.display_name,
                     theme: theme as "light" | "dark" | "glass",
                     humanTyping: typing,
+                    cursorMoving,
                     typingSpeed,
                     aiProvider: value as import("@/lib/quiz").Provider,
                   },
@@ -183,6 +187,16 @@ function Settings() {
             </Select>
             <p className="text-xs leading-6 text-muted-foreground">2 Beginner keeps your previous pace. Each next level increases by 0.5. Save preferences to sync this speed with the extension.</p>
           </div>}
+          <div className="flex items-start justify-between gap-4 rounded-xl bg-secondary/50 p-4">
+            <div>
+              <Label htmlFor="cursor-moving">Moving arrow</Label>
+              <p className="mt-2 text-xs leading-6 text-muted-foreground">
+                In the extension, the arrow travels to the answer before it is selected or typed.
+                Disable to select answers straight away.
+              </p>
+            </div>
+            <Switch id="cursor-moving" checked={cursorMoving} onCheckedChange={setCursorMoving} />
+          </div>
           <Button type="submit" disabled={preferences.isPending}>
             {preferences.isPending ? "Saving…" : "Save preferences"}
           </Button>

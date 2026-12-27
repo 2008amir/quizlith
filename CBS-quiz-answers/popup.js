@@ -37,8 +37,9 @@ function clearError() {
   errorElement.classList.add("hidden");
 }
 
+// The header no longer shows a status label; progress is shown where the work happens.
 function setStatus(message) {
-  statusElement.textContent = message;
+  if (statusElement) statusElement.textContent = message;
 }
 
 function renderQuestion(data) {
@@ -243,6 +244,46 @@ async function clearResults() {
 analyzeBtn.addEventListener("click", analyzeCurrentPage);
 solveBtn.addEventListener("click", generateAnswer);
 clearBtn.addEventListener("click", clearResults);
+
+// The question tools live on their own page of the popup.
+const homeView = document.getElementById("homeView");
+const questionView = document.getElementById("questionView");
+function showView(question) {
+  homeView.classList.toggle("hidden", question);
+  questionView.classList.toggle("hidden", !question);
+  window.scrollTo(0, 0);
+}
+document.getElementById("openQuestionBtn").addEventListener("click", () => { showView(true); if (!currentQuestion) void analyzeCurrentPage(); });
+document.getElementById("backBtn").addEventListener("click", () => { clearError(); showView(false); });
+
+// Typing and arrow settings: saved to the account, so the website shows the same values.
+const humanTypingToggle = document.getElementById("humanTypingToggle");
+const typingSpeedSelect = document.getElementById("typingSpeedSelect");
+const cursorMovingToggle = document.getElementById("cursorMovingToggle");
+const settingsMessage = document.getElementById("settingsMessage");
+function renderSettings(saved) {
+  humanTypingToggle.checked = saved.humanTyping !== false;
+  typingSpeedSelect.value = String([1, 1.5, 2, 2.5, 3].includes(saved.typingSpeed) ? saved.typingSpeed : 1.5);
+  typingSpeedSelect.disabled = !humanTypingToggle.checked;
+  cursorMovingToggle.checked = saved.cursorMoving !== false;
+}
+async function loadSettings() { renderSettings(await chrome.storage.local.get(["humanTyping", "typingSpeed", "cursorMoving"])); }
+async function saveSetting(preferences) {
+  settingsMessage.textContent = "Saving...";
+  try {
+    const result = await chrome.runtime.sendMessage({ action: "UPDATE_PREFERENCES", preferences });
+    if (!result?.success) throw new Error(result?.error || "Your settings could not be saved. Please retry.");
+    settingsMessage.textContent = "Saved.";
+  } catch (error) {
+    settingsMessage.textContent = error.message || "Your settings could not be saved. Please retry.";
+  }
+  await loadSettings();
+}
+humanTypingToggle.addEventListener("change", () => { typingSpeedSelect.disabled = !humanTypingToggle.checked; void saveSetting({ humanTyping: humanTypingToggle.checked }); });
+typingSpeedSelect.addEventListener("change", () => void saveSetting({ typingSpeed: Number(typingSpeedSelect.value) }));
+cursorMovingToggle.addEventListener("change", () => void saveSetting({ cursorMoving: cursorMovingToggle.checked }));
+void loadSettings();
+
 document.getElementById("websiteSettingsBtn").addEventListener("click", () => chrome.tabs.create({ url: `${CBS_SERVER_URL}/settings` }));
 document.getElementById("websiteHistoryBtn").addEventListener("click", () => chrome.tabs.create({ url: `${CBS_SERVER_URL}/history` }));
 
@@ -367,7 +408,8 @@ async function initializeAccount() {
       solveBtn.disabled = true;
       for (const id of ['remainingAnswers', 'answersToday', 'answersTotal']) document.getElementById(id).textContent = 'Loading...';
     }
-    if (!session) answerController?.abort();
+    if (!session) { answerController?.abort(); showView(false); }
+    void loadSettings();
     signedIn = !!session;
     authSection.classList.toggle("hidden", signedIn);
     signedInSection.classList.toggle("hidden", !signedIn);
@@ -397,6 +439,7 @@ document.getElementById("signOutBtn").addEventListener("click", async () => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.lastResult && signedIn) void refreshUsage().catch(error => showError(error.message));
   if (area === "local" && changes.accountChangedAt) void initializeAccount();
+  if (area === "local" && (changes.humanTyping || changes.typingSpeed || changes.cursorMoving)) void loadSettings();
 });
 
 initializeAccount();

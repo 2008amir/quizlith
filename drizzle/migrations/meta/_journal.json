@@ -113,6 +113,13 @@
       "when": 1798407074062,
       "tag": "0015_admins_are_premium_unlimited",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798412093688,
+      "tag": "0016_profile_cursor_moving",
+      "breakpoints": true
     }
   ]
 }

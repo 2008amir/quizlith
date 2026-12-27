@@ -180,30 +180,41 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
-// Keyboard shortcut handler.
-chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== "solve-quiz") return;
-
-  let tabId;
+// Keyboard shortcut handler. Chrome's own shortcut and the page's key listener can both
+// report the same key press, so a second report for the same tab right after the first is dropped.
+let lastShortcut = { tabId: null, at: 0 };
+async function solveFromShortcut(tabId) {
+  if (!tabId) return;
+  const now = Date.now();
+  if (lastShortcut.tabId === tabId && now - lastShortcut.at < 800) return;
+  lastShortcut = { tabId, at: now };
   try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true
-    });
-
-    if (tab?.id) {
-      tabId = tab.id;
-      await solveActiveTab(tab.id);
-    }
+    await solveActiveTab(tabId);
   } catch (error) {
     console.error("Keyboard shortcut error:", error.message);
-    if (tabId) await showError(tabId, error.message);
+    await showError(tabId, error.message);
+  }
+}
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== "solve-quiz") return;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await solveFromShortcut(tab?.id);
+  } catch (error) {
+    console.error("Keyboard shortcut error:", error.message);
   }
 });
 
 // Messages from popup and other extension scripts.
 chrome.runtime.onMessage.addListener(
   (message, sender, sendResponse) => {
+
+    // Ctrl+Shift+2 pressed on the page itself (works even when Chrome has not assigned the shortcut).
+    if (message.action === 'SOLVE_SHORTCUT') {
+      if (sender.tab?.id && sender.frameId === 0) void solveFromShortcut(sender.tab.id);
+      sendResponse({ success: true });
+      return false;
+    }
 
     if (message.action === 'UPDATE_PREFERENCES' || message.action === 'WEBSITE_SET_PREFERENCES') {
       if (message.action === 'WEBSITE_SET_PREFERENCES') {
@@ -213,10 +224,11 @@ chrome.runtime.onMessage.addListener(
       void (async()=>{
         const preferences=message.preferences;
         if (message.action === 'UPDATE_PREFERENCES' && preferences?.aiProvider) throw new Error('Choose your AI model on the website.');
-        if(!preferences || (preferences.theme && !['light','dark','glass'].includes(preferences.theme)) || (preferences.aiProvider && !['multi','gemini','openai','openrouter','groq'].includes(preferences.aiProvider)) || (preferences.typingSpeed !== undefined && ![1,1.5,2,2.5,3].includes(preferences.typingSpeed)) || (preferences.humanTyping !== undefined && typeof preferences.humanTyping !== 'boolean')) throw new Error('Invalid preferences.');
+        if(!preferences || (preferences.theme && !['light','dark','glass'].includes(preferences.theme)) || (preferences.aiProvider && !['multi','gemini','openai','openrouter','groq'].includes(preferences.aiProvider)) || (preferences.typingSpeed !== undefined && ![1,1.5,2,2.5,3].includes(preferences.typingSpeed)) || (preferences.humanTyping !== undefined && typeof preferences.humanTyping !== 'boolean') || (preferences.cursorMoving !== undefined && typeof preferences.cursorMoving !== 'boolean')) throw new Error('Invalid preferences.');
         const session=await CBSAuth.session();
-        if(session && preferences.theme){const response=await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...preferences.theme?{theme:preferences.theme}:{},})});if(!response.ok)throw new Error('Your preferences could not be saved. Please retry.');}
-        await chrome.storage.local.set({...preferences.theme?{selectedTheme:preferences.theme}:{},...preferences.aiProvider?{selectedProvider:preferences.aiProvider}:{},...(preferences.typingSpeed !== undefined ? {typingSpeed:preferences.typingSpeed} : {}),...(preferences.humanTyping !== undefined ? {humanTyping:preferences.humanTyping} : {})});
+        const toSave={...preferences.theme?{theme:preferences.theme}:{},...(preferences.humanTyping!==undefined?{humanTyping:preferences.humanTyping}:{}),...(preferences.typingSpeed!==undefined?{typingSpeed:preferences.typingSpeed}:{}),...(preferences.cursorMoving!==undefined?{cursorMoving:preferences.cursorMoving}:{})};
+        if(session && Object.keys(toSave).length){const response=await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/account`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(toSave)});if(!response.ok)throw new Error('Your preferences could not be saved. Please retry.');}
+        await chrome.storage.local.set({...preferences.theme?{selectedTheme:preferences.theme}:{},...preferences.aiProvider?{selectedProvider:preferences.aiProvider}:{},...(preferences.typingSpeed !== undefined ? {typingSpeed:preferences.typingSpeed} : {}),...(preferences.humanTyping !== undefined ? {humanTyping:preferences.humanTyping} : {}),...(preferences.cursorMoving !== undefined ? {cursorMoving:preferences.cursorMoving} : {})});
         sendResponse({success:true});
       })().catch(error=>sendResponse({success:false,error:error.message}));
       return true;

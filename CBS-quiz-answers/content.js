@@ -583,21 +583,41 @@ function cbsIsAnswerBox(element) {
 let cbsTypingRevision = 0;
 let cbsPointerPosition = null;
 let cbsPointerAnimation = null;
-// This is an on-page guide, not the operating system's mouse pointer.
+// Browsers do not let a page move the device's mouse arrow, so the arrow is taken over instead:
+// the real one is hidden, a look-alike leaves from where it was, and the real one comes back
+// as soon as the mouse is moved again. Only one arrow is ever visible.
+let cbsMousePosition = null;
+function cbsReleasePointer() {
+  document.getElementById('quizlith-answer-pointer')?.remove();
+  document.getElementById('quizlith-pointer-style')?.remove();
+  cbsPointerPosition = null;
+}
+document.addEventListener('mousemove', event => {
+  if (!event.isTrusted) return;
+  const moved = !cbsMousePosition || Math.hypot(event.clientX - cbsMousePosition.x, event.clientY - cbsMousePosition.y) > 2;
+  cbsMousePosition = { x: event.clientX, y: event.clientY };
+  if (moved && cbsPointerPosition && !cbsPointerAnimation) cbsReleasePointer();
+}, { capture: true, passive: true });
 async function cbsMovePointer(target, revision) {
   if (!target?.isConnected || revision !== cbsTypingRevision) return false;
   target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   const rect = target.getBoundingClientRect();
   const end = { x: Math.max(8, Math.min(window.innerWidth - 24, rect.left + Math.min(rect.width / 2, 28))), y: Math.max(8, Math.min(window.innerHeight - 28, rect.top + Math.min(rect.height / 2, 18))) };
-  const start = cbsPointerPosition || { x: window.innerWidth / 2, y: Math.max(30, window.innerHeight / 3) };
+  const start = cbsPointerPosition || cbsMousePosition || { x: window.innerWidth / 2, y: Math.max(30, window.innerHeight / 3) };
   let pointer = document.getElementById('quizlith-answer-pointer');
   if (!pointer) {
     pointer = document.createElement('div');
     pointer.id = 'quizlith-answer-pointer';
     pointer.setAttribute('aria-hidden', 'true');
-    pointer.style.cssText = 'position:fixed;left:0;top:0;width:25px;height:30px;pointer-events:none;z-index:2147483647;filter:drop-shadow(0 2px 3px #0005)';
-    pointer.innerHTML = '<svg viewBox="0 0 25 30" width="25" height="30"><path d="M2 2 L2 24 L8 19 L13 28 L17 26 L12 17 L22 17 Z" fill="#087f78" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>';
+    pointer.style.cssText = 'position:fixed;left:0;top:0;width:17px;height:24px;margin:-1px 0 0 -1px;pointer-events:none;z-index:2147483647;filter:drop-shadow(0 1px 1px #0006)';
+    pointer.innerHTML = '<svg viewBox="0 0 17 24" width="17" height="24"><path d="M1 1 L1 18 L5 14.5 L8 21.5 L11 20.2 L8 13.5 L13.5 13.5 Z" fill="black" stroke="white" stroke-width="1.2" stroke-linejoin="round"/></svg>';
     document.documentElement.appendChild(pointer);
+  }
+  if (!document.getElementById('quizlith-pointer-style')) {
+    const hide = document.createElement('style');
+    hide.id = 'quizlith-pointer-style';
+    hide.textContent = 'html, html * { cursor: none !important; }';
+    document.documentElement.appendChild(hide);
   }
   cbsPointerAnimation?.cancel();
   const distance = Math.hypot(end.x-start.x, end.y-start.y);
@@ -610,8 +630,8 @@ async function cbsMovePointer(target, revision) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animation = pointer.animate(frames, { duration: reduced ? 0 : Math.min(1100, Math.max(600, distance * 1.2)), easing: 'cubic-bezier(.42,0,.2,1)', fill: 'forwards' });
   cbsPointerAnimation = animation;
-  try { await animation.finished; } catch { return false; }
-  if (revision !== cbsTypingRevision || !target.isConnected) return false;
+  try { await animation.finished; } catch { if (cbsPointerAnimation === animation) { cbsPointerAnimation = null; cbsReleasePointer(); } return false; }
+  if (revision !== cbsTypingRevision || !target.isConnected) { if (cbsPointerAnimation === animation) { cbsPointerAnimation = null; cbsReleasePointer(); } return false; }
   pointer.style.transform = `translate(${end.x}px, ${end.y}px)`;
   cbsPointerPosition = end;
   animation.cancel();

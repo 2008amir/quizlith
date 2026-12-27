@@ -99,6 +99,13 @@
       "when": 1798405803448,
       "tag": "0013_describe_member_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798406609251,
+      "tag": "0014_every_member_has_role",
+      "breakpoints": true
     }
   ]
 }

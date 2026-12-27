@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.member_accounts IS 'App-owned email and password member accounts; reached only by server code.';

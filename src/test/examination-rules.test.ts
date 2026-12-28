@@ -6,6 +6,7 @@ const rules = [
   ['define', 'direct answer or exact meaning'],
   ['state', 'short, specific answer without unnecessary explanation'],
   ['list', 'separate points without explanation'],
+  ['list and explain', 'first give the complete numbered list under "List", then explain EACH listed item separately under "Explanation of each item", using the same order, names and numbering'],
   ['enumerate', 'number the points'],
   ['outline', 'main points briefly'],
   ['describe', 'features, appearance or process clearly in detail'],
@@ -35,6 +36,11 @@ describe.each(['gemini', 'groq'] as const)('%s examination instructions', provid
       const body = JSON.parse(String(init?.body));
       const system = provider === 'gemini' ? body.systemInstruction.parts[0].text : body.messages[0].content;
       expect(system).toContain(expected);
+      if (command === 'list and explain') {
+        expect(system).toContain('Put both sections in "answer"');
+        expect(system).toContain('This combined command overrides the list-only rule');
+        expect(system).toContain('Do not stop after the list, skip any listed item');
+      }
       expect(system).toContain('Never give only a list when asked to explain');
       const result = JSON.stringify({ answer: 'Study response', explanation: '', confidence: 'Medium' });
       return Response.json(provider === 'gemini'

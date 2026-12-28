@@ -256,6 +256,42 @@ export type Database = {
         }
         Relationships: []
       }
+      live_update_topics: {
+        Row: {
+          expires_at: string
+          owner_id: string | null
+          owner_key: string
+          scope: string
+          session_version: number | null
+          topic: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          owner_id?: string | null
+          owner_key: string
+          scope: string
+          session_version?: number | null
+          topic: string
+        }
+        Update: {
+          expires_at?: string
+          owner_id?: string | null
+          owner_key?: string
+          scope?: string
+          session_version?: number | null
+          topic?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_update_topics_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "member_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_accounts: {
         Row: {
           created_at: string
@@ -644,6 +680,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_live_topic: {
+        Args: { p_owner?: string; p_scope: string; p_version?: number }
+        Returns: Json
+      }
       active_credit_balance: { Args: { p_user_id: string }; Returns: Json }
       admin_activity: {
         Args: { p_month: number; p_period: string; p_year: number }
@@ -693,6 +733,7 @@ export type Database = {
         Args: { p_browser_id: string; p_user_id: string }
         Returns: Json
       }
+      can_read_live_topic: { Args: { p_topic: string }; Returns: boolean }
       claim_member_referral: {
         Args: { p_code: string; p_user_id: string }
         Returns: boolean

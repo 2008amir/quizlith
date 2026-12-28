@@ -48,6 +48,10 @@ function Settings() {
     setTheme(member.profile.theme);
     setProvider(member.profile.ai_provider);
   }, [member.profile.theme, member.profile.ai_provider]);
+  useEffect(() => { setName(member.profile.display_name); }, [member.profile.display_name]);
+  useEffect(() => { setTyping(member.profile.human_typing); }, [member.profile.human_typing]);
+  useEffect(() => { setTypingSpeed(member.profile.typing_speed); }, [member.profile.typing_speed]);
+  useEffect(() => { setCursorMoving(member.profile.cursor_moving); }, [member.profile.cursor_moving]);
   const client = useQueryClient();
   const save = useServerFn(savePreferences);
   const preferences = useMutation({

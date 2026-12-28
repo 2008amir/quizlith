@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo 'Quizlith uses its Lovable-hosted server; no Vercel dependencies needed'",
+  "buildCommand": "mkdir -p vercel-proxy && printf 'Quizlith forwarding deployment' > vercel-proxy/proxy.txt",
+  "outputDirectory": "vercel-proxy",
+  "rewrites": [
+    {
+      "source": "/:path*",
+      "destination": "https://bright-idea-garden-293.lovable.app/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+    }
+  ]
+}

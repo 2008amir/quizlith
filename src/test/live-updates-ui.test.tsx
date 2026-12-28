@@ -1,0 +1,35 @@
+import { render, cleanup, act } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+const mocks = vi.hoisted(() => ({ load: vi.fn(), invalidate: vi.fn(), router: vi.fn(), channel: vi.fn(), remove: vi.fn() }));
+vi.mock('@tanstack/react-start', () => ({ useServerFn: () => mocks.load }));
+vi.mock('@tanstack/react-router', () => ({ useRouter: () => router }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => client }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { channel: mocks.channel, removeChannel: mocks.remove } }));
+vi.mock('@/lib/live-updates.functions', () => ({ getLiveTopics: vi.fn() }));
+import { LiveUpdates } from '@/components/live-updates';
+const client = { invalidateQueries: mocks.invalidate, getQueriesData: () => [], getQueryState: () => undefined };
+const router = { invalidate: mocks.router };
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+describe('live notifications', () => {
+  it('subscribes privately, batches changes, refreshes on reconnect and cleans up on sign-out', async () => {
+    vi.useFakeTimers();
+    let receive!: () => void; let status!: (value: string) => void;
+    const channel = { on: vi.fn((_type, _filter, callback) => { receive = callback; return channel; }), subscribe: vi.fn(callback => { status = callback; return channel; }) };
+    mocks.channel.mockReturnValue(channel);
+    mocks.load.mockResolvedValue([{ scope: 'member', topic: `quizlith-live-${'a'.repeat(64)}`, expiresAt: new Date(Date.now() + 3600000).toISOString() }]);
+    const view = render(<LiveUpdates accountId="learner" />);
+    await act(async () => {});
+    expect(mocks.channel).toHaveBeenCalledWith(expect.any(String), { config: { private: true } });
+    act(() => { status('SUBSCRIBED'); receive(); receive(); receive(); });
+    await act(async () => { vi.advanceTimersByTime(40); });
+    expect(mocks.invalidate).toHaveBeenCalledTimes(5);
+    expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['support', 'learner'] });
+    mocks.invalidate.mockClear();
+    act(() => status('SUBSCRIBED'));
+    await act(async () => { vi.advanceTimersByTime(40); });
+    expect(mocks.invalidate).toHaveBeenCalledTimes(5);
+    view.unmount();
+    expect(mocks.remove).toHaveBeenCalledWith(channel);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

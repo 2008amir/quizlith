@@ -787,6 +787,10 @@ function cbsFocusAnswer(box) {
     const range = document.createRange(); range.selectNodeContents(box); range.collapse(false);
     const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
   } else if (typeof box.setSelectionRange === 'function') box.setSelectionRange(box.value.length, box.value.length);
+  // Programmatic input does not scroll the caret into view like native typing.
+  // All writes append at the end, so follow the last line without moving the page.
+  box.scrollTop = box.scrollHeight;
+  if (box.tagName === 'INPUT' || (box.tagName === 'TEXTAREA' && box.wrap === 'off')) box.scrollLeft = box.scrollWidth;
 }
 async function cbsFillAnswerBox(answer, humanTyping, revision, speed = 1.5) {
   const scope = cbsLastDetection?.answerRoot || document;

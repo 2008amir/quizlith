@@ -1,5 +1,9 @@
 # Current work
 
+## Essay answer-box scrolling
+- [x] Follow the end of the answer inside textareas, rich-text boxes and single-line inputs without scrolling the whole page.
+- [x] All 236 tests passed; Chromium verified every typed character, newlines and instant entry keep the last line visible. Extension 1.9.13 packaged; actual exam-site check needs the owner's installed extension.
+
 ## Cursor appearance and examination rules
 - [x] Follow page cursor styles throughout movement and at the answer, including hand, text, prohibited and custom images. Chromium verified appearance changes and real-mouse restoration; native OS cursor artwork cannot be read by extensions.
 - [x] Apply uploaded examination command-word rules to all shared AI answer paths; exact objective options and brief-mode rules retained. Existing history unchanged.

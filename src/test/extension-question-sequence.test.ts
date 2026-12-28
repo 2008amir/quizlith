@@ -35,12 +35,15 @@ describe('one numbered question per extension request', () => {
     document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';
     const target = document.querySelector('[value="B"]') as HTMLInputElement;
     const events: string[] = [];
-    for (const name of ['mousedown', 'mouseup', 'click', 'change']) target.addEventListener(name, () => events.push(name));
+    const activation = vi.fn();
+    target.addEventListener('click', event => activation((event as MouseEvent).detail));
+    for (const name of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'change']) target.addEventListener(name, () => events.push(name));
     const next = vi.fn();
     target.closest('section')!.addEventListener('keydown', event => { if ((event as KeyboardEvent).key === 'n') next(); });
     const app = detector(), question = app.analyzePage();
     expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
-    expect(events).toEqual(['mousedown', 'mouseup', 'click', 'change']);
+    expect(events).toEqual(['click', 'change']);
+    expect(activation).toHaveBeenCalledWith(0);
     expect(document.activeElement).toBe(target);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
     expect(next).toHaveBeenCalledOnce();
@@ -55,7 +58,7 @@ describe('one numbered question per extension request', () => {
     target.addEventListener('keydown', event => { if (event.key === 'n') next(); });
     const app = detector(), question = app.analyzePage();
     expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
-    expect(target.getAttribute('data-pressed')).toBe('true');
+    expect(target.getAttribute('data-pressed')).toBeNull();
     expect(target.getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(target);
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));

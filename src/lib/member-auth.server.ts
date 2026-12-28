@@ -1,14 +1,15 @@
-import { useSession, getRequestHeader, setResponseHeader } from '@tanstack/react-start/server';
+import { useSession, getRequestHeader, getRequestUrl, setResponseHeader } from '@tanstack/react-start/server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { hashPassword, verifyPassword } from './member-password.server';
 import { newCredentialsSchema, passwordSchema, validSessionVersion, type MemberUser } from './member-auth';
 import { ensureProfile } from './accounts.server';
+import { memberSessionCookie } from './member-session-cookie';
 
 type SessionData = { memberId?: string; version?: number };
 function sessionConfig() {
   const password = process.env['CBS_SESSION_SECRET'];
   if (!password || password.length < 32) throw new Error('Sign-in is not configured yet.');
-  return { name: 'cbs-member-v1', password, maxAge: 60 * 60 * 24 * 7, cookie: { httpOnly: true, secure: true, sameSite: 'none' as const, partitioned: true, path: '/' } };
+  return { ...memberSessionCookie(getRequestUrl().href), password, maxAge: 60 * 60 * 24 * 7 };
 }
 export async function memberSession() {
   setResponseHeader('Cache-Control', 'private, no-store');

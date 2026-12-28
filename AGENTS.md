@@ -50,3 +50,5 @@ use the editor.
 - Appearance and AI selection persist on profiles; extension changes use the authenticated account endpoint and website-scoped preference bridge, with local storage as its view cache. Why: both surfaces must show one account preference.
 - Admin pages live under `/admin`; every private admin server operation verifies the app-owned member session and a service-role-only `member_roles` row before reading other users or writing billing/wallet records. Why: hosted identity and ordinary member accounts must not reach administrator data.
 - Billing prices/features persist in `billing_plans`; wallet entries are manual records, not bank transfers or subscription grants. Why: one editable price source and an auditable ledger without inventing payment processing.
+
+- Published member sessions use a shared, unpartitioned HTTP-only cookie; preview iframe sessions use a separate partitioned cookie. Why: the installed extension must share live sign-in without exposing credentials or breaking preview sign-in.

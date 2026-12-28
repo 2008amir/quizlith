@@ -53,7 +53,7 @@ async function fetchForAccount(url, options) {
   if (response.ok && url === ACCOUNT_URL && (!options.method || options.method === 'GET')) {
     const data = await response.clone().json().catch(() => ({}));
     if (data.browserToken) await chrome.storage.local.set({ browserToken: data.browserToken });
-    if (data.preferences) await chrome.storage.local.set({ humanTyping: data.preferences.human_typing, typingSpeed: data.preferences.typing_speed ?? 1.5, cursorMoving: data.preferences.cursor_moving ?? true, selectedTheme: data.preferences.theme, selectedProvider: data.preferences.ai_provider });
+    if (data.preferences) await chrome.storage.local.set({ humanTyping: data.preferences.human_typing, typingSpeed: data.preferences.typing_speed ?? 1.5, cursorMoving: data.preferences.cursor_moving ?? true, answerBox: data.preferences.answer_box ?? true, errorNotify: data.preferences.error_notify ?? false, selectedTheme: data.preferences.theme, selectedProvider: data.preferences.ai_provider });
   }
   if (response.status === 401) await chrome.storage.local.remove(['lastResult', 'lastError']);
   return response;

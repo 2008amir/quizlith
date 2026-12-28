@@ -40,6 +40,8 @@ function Settings() {
   const [typing, setTyping] = useState(member.profile.human_typing);
   const [typingSpeed, setTypingSpeed] = useState(member.profile.typing_speed);
   const [cursorMoving, setCursorMoving] = useState(member.profile.cursor_moving);
+  const [answerBox, setAnswerBox] = useState(member.profile.answer_box);
+  const [errorNotify, setErrorNotify] = useState(member.profile.error_notify);
   const [old, setOld] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -52,6 +54,8 @@ function Settings() {
   useEffect(() => { setTyping(member.profile.human_typing); }, [member.profile.human_typing]);
   useEffect(() => { setTypingSpeed(member.profile.typing_speed); }, [member.profile.typing_speed]);
   useEffect(() => { setCursorMoving(member.profile.cursor_moving); }, [member.profile.cursor_moving]);
+  useEffect(() => { setAnswerBox(member.profile.answer_box); }, [member.profile.answer_box]);
+  useEffect(() => { setErrorNotify(member.profile.error_notify); }, [member.profile.error_notify]);
   const client = useQueryClient();
   const save = useServerFn(savePreferences);
   const preferences = useMutation({
@@ -59,7 +63,7 @@ function Settings() {
     onSuccess: async (_result, variables) => {
       window.dispatchEvent(
         new CustomEvent("cbs-preferences-saved", {
-          detail: { theme: variables.data.theme, aiProvider: variables.data.aiProvider, humanTyping: variables.data.humanTyping, typingSpeed: variables.data.typingSpeed, cursorMoving: variables.data.cursorMoving },
+          detail: { theme: variables.data.theme, aiProvider: variables.data.aiProvider, humanTyping: variables.data.humanTyping, typingSpeed: variables.data.typingSpeed, cursorMoving: variables.data.cursorMoving, answerBox: variables.data.answerBox, errorNotify: variables.data.errorNotify },
         }),
       );
       await client.invalidateQueries({ queryKey: ["member"] });
@@ -83,6 +87,8 @@ function Settings() {
         theme: theme as "dark" | "light" | "glass",
         humanTyping: typing,
         cursorMoving,
+        answerBox,
+        errorNotify,
         typingSpeed,
         aiProvider: provider as import("@/lib/quiz").Provider,
       },
@@ -121,6 +127,8 @@ function Settings() {
                     theme: value as "light" | "dark" | "glass",
                     humanTyping: typing,
                     cursorMoving,
+                    answerBox,
+                    errorNotify,
                     typingSpeed,
                     aiProvider: provider as import("@/lib/quiz").Provider,
                   },
@@ -150,6 +158,8 @@ function Settings() {
                     theme: theme as "light" | "dark" | "glass",
                     humanTyping: typing,
                     cursorMoving,
+                    answerBox,
+                    errorNotify,
                     typingSpeed,
                     aiProvider: value as import("@/lib/quiz").Provider,
                   },
@@ -201,6 +211,32 @@ function Settings() {
             </div>
             <Switch id="cursor-moving" checked={cursorMoving} onCheckedChange={setCursorMoving} />
           </div>
+          <div className="flex items-start justify-between gap-4 rounded-xl bg-secondary/50 p-4">
+            <div>
+              <Label htmlFor="answer-box">Answer box</Label>
+              <p className="mt-2 text-xs leading-6 text-muted-foreground">
+                In the extension, a box on the page shows the question and its answer while answering.
+                Disable to answer on the page without showing the box.
+              </p>
+            </div>
+            <Switch id="answer-box" checked={answerBox} onCheckedChange={setAnswerBox} />
+          </div>
+          {!answerBox && <div className="rounded-xl border border-border p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <Label htmlFor="error-notify">Notify when error</Label>
+                <p className="mt-2 text-xs leading-6 text-muted-foreground">
+                  With the answer box hidden, show on the exam page that an answer could not be found.
+                </p>
+              </div>
+              <Switch id="error-notify" checked={errorNotify} onCheckedChange={setErrorNotify} />
+            </div>
+            {errorNotify && <ul id="error-notify-help" className="mt-4 list-disc space-y-1 pl-5 text-xs leading-6 text-muted-foreground">
+              <li>One objective question per page: the extension moves to the next question page.</li>
+              <li>Several objective questions on one page: it picks a random option on the next question. That pick is not saved or counted as an answer, and is replaced when that question is answered.</li>
+              <li>Essay questions: it types “...” in the answer box.</li>
+            </ul>}
+          </div>}
           <Button type="submit" disabled={preferences.isPending}>
             {preferences.isPending ? "Saving…" : "Save preferences"}
           </Button>

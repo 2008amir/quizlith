@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quizlith",
-  "version": "1.9.15",
+  "version": "1.9.16",
   "incognito": "not_allowed",
   "description": "Quizlith \u2014 AI By CodeBreakers FLEX.",
   "permissions": [

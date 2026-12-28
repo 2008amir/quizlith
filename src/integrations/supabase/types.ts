@@ -453,9 +453,11 @@ export type Database = {
       profiles: {
         Row: {
           ai_provider: string
+          answer_box: boolean
           created_at: string
           cursor_moving: boolean
           display_name: string
+          error_notify: boolean
           human_typing: boolean
           id: string
           referral_code: string
@@ -465,9 +467,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ai_provider?: string
+          answer_box?: boolean
           created_at?: string
           cursor_moving?: boolean
           display_name?: string
+          error_notify?: boolean
           human_typing?: boolean
           id: string
           referral_code?: string
@@ -476,9 +480,11 @@ export type Database = {
         }
         Update: {
           ai_provider?: string
+          answer_box?: boolean
           created_at?: string
           cursor_moving?: boolean
           display_name?: string
+          error_notify?: boolean
           human_typing?: boolean
           id?: string
           referral_code?: string

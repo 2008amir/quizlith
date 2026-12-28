@@ -260,14 +260,21 @@ document.getElementById("backBtn").addEventListener("click", () => { clearError(
 const humanTypingToggle = document.getElementById("humanTypingToggle");
 const typingSpeedSelect = document.getElementById("typingSpeedSelect");
 const cursorMovingToggle = document.getElementById("cursorMovingToggle");
+const answerBoxToggle = document.getElementById("answerBoxToggle");
+const errorNotifyToggle = document.getElementById("errorNotifyToggle");
 const settingsMessage = document.getElementById("settingsMessage");
 function renderSettings(saved) {
   humanTypingToggle.checked = saved.humanTyping !== false;
   typingSpeedSelect.value = String([1, 1.5, 2, 2.5, 3].includes(saved.typingSpeed) ? saved.typingSpeed : 1.5);
   typingSpeedSelect.disabled = !humanTypingToggle.checked;
   cursorMovingToggle.checked = saved.cursorMoving !== false;
+  answerBoxToggle.checked = saved.answerBox !== false;
+  errorNotifyToggle.checked = saved.errorNotify === true;
+  // Error notify only applies while the answer box is hidden.
+  document.getElementById("errorNotifySetting").classList.toggle("hidden", answerBoxToggle.checked);
+  document.getElementById("errorNotifyHelp").classList.toggle("hidden", !errorNotifyToggle.checked);
 }
-async function loadSettings() { renderSettings(await chrome.storage.local.get(["humanTyping", "typingSpeed", "cursorMoving"])); }
+async function loadSettings() { renderSettings(await chrome.storage.local.get(["humanTyping", "typingSpeed", "cursorMoving", "answerBox", "errorNotify"])); }
 async function saveSetting(preferences) {
   settingsMessage.textContent = "Saving...";
   try {
@@ -282,6 +289,8 @@ async function saveSetting(preferences) {
 humanTypingToggle.addEventListener("change", () => { typingSpeedSelect.disabled = !humanTypingToggle.checked; void saveSetting({ humanTyping: humanTypingToggle.checked }); });
 typingSpeedSelect.addEventListener("change", () => void saveSetting({ typingSpeed: Number(typingSpeedSelect.value) }));
 cursorMovingToggle.addEventListener("change", () => void saveSetting({ cursorMoving: cursorMovingToggle.checked }));
+answerBoxToggle.addEventListener("change", () => void saveSetting({ answerBox: answerBoxToggle.checked }));
+errorNotifyToggle.addEventListener("change", () => void saveSetting({ errorNotify: errorNotifyToggle.checked }));
 void loadSettings();
 
 document.getElementById("websiteSettingsBtn").addEventListener("click", () => chrome.tabs.create({ url: `${CBS_SERVER_URL}/settings` }));
@@ -431,7 +440,7 @@ document.getElementById("signOutBtn").addEventListener("click", async () => {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.lastResult && signedIn) void refreshUsage().catch(error => showError(error.message));
   if (area === "local" && changes.accountChangedAt) void initializeAccount();
-  if (area === "local" && (changes.humanTyping || changes.typingSpeed || changes.cursorMoving)) void loadSettings();
+  if (area === "local" && (changes.humanTyping || changes.typingSpeed || changes.cursorMoving || changes.answerBox || changes.errorNotify)) void loadSettings();
 });
 
 initializeAccount();

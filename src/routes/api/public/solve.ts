@@ -40,8 +40,8 @@ export const Route = createFileRoute("/api/public/solve")({
           const result = await solveForAccount(userId, parsed.input, request.signal, browserId);
           if (result.success) {
             const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-            const { data: profile } = await supabaseAdmin.from('profiles').select('human_typing,typing_speed,cursor_moving').eq('id',userId).single();
-            return json(request, { ...result, humanTyping: profile?.human_typing ?? true, typingSpeed: profile?.typing_speed ?? 1.5, cursorMoving: profile?.cursor_moving ?? true },200);
+            const { data: profile } = await supabaseAdmin.from('profiles').select('human_typing,typing_speed,cursor_moving,answer_box,error_notify').eq('id',userId).single();
+            return json(request, { ...result, humanTyping: profile?.human_typing ?? true, typingSpeed: profile?.typing_speed ?? 1.5, cursorMoving: profile?.cursor_moving ?? true, answerBox: profile?.answer_box ?? true, errorNotify: profile?.error_notify ?? false },200);
           }
           return json(request, result, "status" in result ? result.status : 502);
         } catch (error) {

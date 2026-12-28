@@ -21,6 +21,8 @@ export const Route = createFileRoute("/api/public/account")({
               humanTyping: z.boolean().optional(),
               typingSpeed: z.number().refine((value) => [1, 1.5, 2, 2.5, 3].includes(value)).optional(),
               cursorMoving: z.boolean().optional(),
+              answerBox: z.boolean().optional(),
+              errorNotify: z.boolean().optional(),
             })
             .strict()
             .parse(await request.json());
@@ -32,6 +34,8 @@ export const Route = createFileRoute("/api/public/account")({
               ...(preferences.humanTyping !== undefined ? { human_typing: preferences.humanTyping } : {}),
               ...(preferences.typingSpeed !== undefined ? { typing_speed: preferences.typingSpeed } : {}),
               ...(preferences.cursorMoving !== undefined ? { cursor_moving: preferences.cursorMoving } : {}),
+              ...(preferences.answerBox !== undefined ? { answer_box: preferences.answerBox } : {}),
+              ...(preferences.errorNotify !== undefined ? { error_notify: preferences.errorNotify } : {}),
             })
             .eq("id", userId);
           if (error)
@@ -55,7 +59,7 @@ export const Route = createFileRoute("/api/public/account")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: preferences, error } = await supabaseAdmin
             .from("profiles")
-            .select("theme,human_typing,typing_speed,cursor_moving,ai_provider")
+            .select("theme,human_typing,typing_speed,cursor_moving,answer_box,error_notify,ai_provider")
             .eq("id", userId)
             .single();
           if (error)

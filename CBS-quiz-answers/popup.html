@@ -82,6 +82,11 @@
       </label>
       <label class="setting-row" for="cursorMovingToggle"><span>Objective moving arrow</span><input id="cursorMovingToggle" class="switch" type="checkbox" role="switch"></label>
       <p>Essay answers always use the moving arrow.</p>
+      <label class="setting-row" for="answerBoxToggle"><span>Answer box</span><input id="answerBoxToggle" class="switch" type="checkbox" role="switch"></label>
+      <div id="errorNotifySetting" class="hidden">
+        <label class="setting-row" for="errorNotifyToggle"><span>Notify when error</span><input id="errorNotifyToggle" class="switch" type="checkbox" role="switch"></label>
+        <p id="errorNotifyHelp" class="hidden">When an answer fails: on one-question pages it moves to the next question page; on a page with several questions it picks a random option on the next question, which is not saved or counted; for essays it types “...”.</p>
+      </div>
       <p id="settingsMessage" role="status"></p>
     </section>
 

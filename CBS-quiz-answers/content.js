@@ -409,7 +409,7 @@ function analyzePage() {
     };
   }
 
-  cbsLastDetection = { options: detected.options, nodes: detected.nodes, questionNode: detected.questionNode, answerRoot: detected.answerRoot };
+  cbsLastDetection = { options: detected.options, nodes: detected.nodes, questionNode: detected.questionNode, answerRoot: detected.answerRoot, questionNumber: detected.questionNumber, several: cbsQuestionRuns(page).length > 1 };
 
   return {
     success: true,
@@ -881,6 +881,68 @@ async function cbsRestoreSaved(revision, skipKey) {
   return restored;
 }
 
+// Saved choices: the answer box can be hidden, and a failed answer can then be signalled
+// on the exam page instead. Kept current from the extension's saved settings.
+const cbsPrefs = { answerBox: true, errorNotify: false, cursorMoving: true };
+function cbsReadPrefs(saved) {
+  if (!saved) return;
+  if (typeof saved.answerBox === 'boolean') cbsPrefs.answerBox = saved.answerBox;
+  if (typeof saved.errorNotify === 'boolean') cbsPrefs.errorNotify = saved.errorNotify;
+  if (typeof saved.cursorMoving === 'boolean') cbsPrefs.cursorMoving = saved.cursorMoving;
+}
+try {
+  chrome.storage?.local.get(['answerBox', 'errorNotify', 'cursorMoving']).then(cbsReadPrefs).catch(() => {});
+  chrome.storage?.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    cbsReadPrefs(Object.fromEntries(['answerBox', 'errorNotify', 'cursorMoving'].filter(name => changes[name]).map(name => [name, changes[name].newValue])));
+    if (!cbsPrefs.answerBox) { document.getElementById('cbs-floating-panel')?.remove(); document.getElementById('cbs-panel-style')?.remove(); }
+  });
+} catch { /* The extension was reloaded; reloading the page restores it. */ }
+
+// The exam's own control for the next question page.
+function cbsFindNextControl() {
+  const name = /^(?:save\s*(?:and|&)\s*)?next(?:\s+(?:question|page))?\s*[>›»→]*$/i;
+  return [...document.querySelectorAll('button, a[href], input[type="button"], input[type="submit"], [role="button"]')].find(element => {
+    if (cbsInPanel(element) || !cbsIsVisible(element) || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
+    return [element.value, element.textContent, element.getAttribute('aria-label'), element.title].some(text => name.test(cleanText(text || '')));
+  }) || null;
+}
+
+// Error notify: with the answer box hidden, show on the exam page that the answer failed.
+// Nothing here is saved or counted as an answer.
+async function cbsSignalError(failed, revision) {
+  if (cbsPrefs.answerBox || !cbsPrefs.errorNotify || !failed) return 'none';
+  const before = cbsLastDetection;
+  try {
+    if (!(failed.options || []).length) {
+      cbsLastDetection = failed;
+      return await cbsFillAnswerBox('...', false, revision) ? 'essay' : 'none';
+    }
+    if (!failed.several) {
+      const next = cbsFindNextControl();
+      if (!next) return 'none';
+      next.click();
+      return 'next-page';
+    }
+    const page = cbsReadPage();
+    const runs = cbsQuestionRuns(page);
+    const at = runs.findIndex(run => run.number === failed.questionNumber);
+    if (at === -1) return 'none';
+    for (const run of runs.slice(at + 1)) {
+      // A question that already has its saved answer keeps it.
+      if (cbsSavedAnswers.has(cbsQuestionKey(run.number, page.text.slice(run.start, run.end)))) continue;
+      const detected = cbsDescribeRun(page, runs, run);
+      if (!detected || detected.options.length < 2) continue;
+      cbsLastDetection = { options: detected.options, nodes: detected.nodes, questionNode: detected.questionNode, answerRoot: detected.answerRoot };
+      const pick = detected.options[Math.floor(Math.random() * detected.options.length)];
+      return (await applyAnswerToPage({ answer: pick, options: detected.options, cursorMoving: cbsPrefs.cursorMoving }, revision)).done ? 'random' : 'none';
+    }
+    return 'none';
+  } finally {
+    if (revision === cbsTypingRevision) cbsLastDetection = before;
+  }
+}
+
 async function applyAnswerToPage(result, revision) {
   const options = result.options || [];
   cbsCursorMoving = options.length === 0 || result.cursorMoving !== false;
@@ -920,6 +982,9 @@ function showFloatingPanel(result) {
   clearTimeout(cbsPanelDeadline);
   document.getElementById("cbs-floating-panel")?.remove();
   document.getElementById("cbs-panel-style")?.remove();
+  // Answer box turned off: answer on the page without the box. The sign-in notice still shows,
+  // because nothing else would say why no answer came.
+  if (!cbsPrefs.answerBox && !result?.signInRequired) return;
 
   const style = document.createElement("style");
   style.id = "cbs-panel-style";
@@ -1213,13 +1278,23 @@ chrome.runtime.onMessage.addListener(
       const result = message.result;
       const revision = ++cbsTypingRevision;
       cbsPointerAnimation?.cancel();
+      if (result?.success && !result.loading) cbsReadPrefs(result);
+      const failed = cbsLastDetection;
+      const notifyError = () => cbsSignalError(failed, revision).catch(() => 'none').then(() => cbsRestoreSaved(revision, null)).catch(() => 0);
       showFloatingPanel(result);
+      if (result?.loading && !cbsPrefs.answerBox) {
+        // No box to show a timeout in: a request that never comes back still counts as an error.
+        cbsPanelDeadline = setTimeout(() => { if (revision === cbsTypingRevision) void notifyError(); }, 35000);
+      }
       if (result?.success && !result.loading && result.answer) {
         if (result.questionKey) cbsAnsweredQuestions.add(result.questionKey);
         void (async () => {
           let autoSelect;
           try { autoSelect = await applyAnswerToPage(result, revision); }
           catch { autoSelect = { done: false, message: 'Could not enter the answer. Please copy it from the panel.' }; }
+          if (revision !== cbsTypingRevision) return;
+          // The answer came back but could not be put on the page: with the box hidden, signal that too.
+          if (!autoSelect.done) await cbsSignalError(failed, revision).catch(() => 'none');
           if (revision !== cbsTypingRevision) return;
           if (result.questionKey && (result.options || []).length) cbsSavedAnswers.set(result.questionKey, { answer: result.answer, options: result.options });
           showFloatingPanel({ ...result, autoSelect });
@@ -1228,7 +1303,7 @@ chrome.runtime.onMessage.addListener(
         })();
       } else if (result && !result.success && !result.loading && !result.signInRequired) {
         // Nothing new to answer: still put back any saved answer that was changed.
-        void cbsRestoreSaved(revision, null).catch(() => 0);
+        void notifyError();
       }
       sendResponse({ success: true });
       return true;

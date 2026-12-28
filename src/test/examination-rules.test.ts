@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { solveQuestion } from '@/lib/solve.server';
+import { parseAIResponse, solveQuestion } from '@/lib/solve.server';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const rules = [
@@ -42,6 +42,8 @@ describe.each(['gemini', 'groq'] as const)('%s examination instructions', provid
         expect(system).toContain('Do not stop after the list, skip any listed item');
       }
       expect(system).toContain('Never give only a list when asked to explain');
+      expect(system).toContain('Start every numbered item and every bullet point on a new line');
+      expect(system).toContain('Never run multiple numbered or bulleted points together in one paragraph');
       const result = JSON.stringify({ answer: 'Study response', explanation: '', confidence: 'Medium' });
       return Response.json(provider === 'gemini'
         ? { candidates: [{ content: { parts: [{ text: result }] } }] }
@@ -51,4 +53,8 @@ describe.each(['gemini', 'groq'] as const)('%s examination instructions', provid
     expect(await solveQuestion({ question: `Command: ${command}`, options: [], type: 'essay', brief: true, provider })).toMatchObject({ success: true });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+});
+it('preserves separate lines for numbered items and bullets in the decoded answer', () => {
+  const answer = 'List\n1. First item\n2. Second item\nExplanation of each item\n1. First explanation\n- Supporting detail\n2. Second explanation\n- Another detail';
+  expect(parseAIResponse(JSON.stringify({ answer, explanation: '', confidence: 'High' })).answer).toBe(answer);
 });

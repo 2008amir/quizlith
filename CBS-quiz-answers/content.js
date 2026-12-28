@@ -988,6 +988,7 @@ function showFloatingPanel(result) {
     }
 
     #cbs-panel-answer {
+      white-space: pre-wrap;
       background: var(--cbs-answer);
       border: 1px solid var(--cbs-answerBorder);
       padding: 14px;

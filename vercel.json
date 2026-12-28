@@ -6,13 +6,17 @@
   "outputDirectory": "vercel-proxy",
   "rewrites": [
     {
-      "source": "/:path*",
-      "destination": "https://bright-idea-garden-293.lovable.app/:path*"
+      "source": "/",
+      "destination": "https://bright-idea-garden-293.lovable.app/"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "https://bright-idea-garden-293.lovable.app/$1"
     }
   ],
   "headers": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
     }
   ]

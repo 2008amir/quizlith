@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { AccountProvider } from "@/components/account-access";
 import { getMemberSession } from "@/lib/member-auth.functions";
+import { checkSession, rememberSession } from "@/lib/session-check";
 
 
 import appCss from "../styles.css?url";
@@ -81,7 +82,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   headers: () => ({ "Cache-Control": "private, no-store" }),
-  beforeLoad: async () => ({ session: await getMemberSession() }),
+  beforeLoad: async () => ({ session: await checkSession(() => getMemberSession()) }),
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
@@ -134,6 +135,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient, session } = Route.useRouteContext();
+  // The first page arrives already checked by the server; keep it for a later dropped connection.
+  rememberSession(session);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -642,7 +642,90 @@ let cbsPointerAnimation = null;
 let cbsMousePosition = null;
 // Members can turn the moving arrow off; answers are then selected straight away.
 let cbsCursorMoving = true;
+let cbsPointerFrame = null;
+// Sample with our cursor-hiding rule temporarily disabled, otherwise every page
+// element reports "none". Restore it synchronously, before the browser paints.
+function cbsPageCursor(x, y, fallback) {
+  const hide = document.getElementById('quizlith-pointer-style');
+  if (hide) hide.media = 'not all';
+  try {
+    const element = document.elementFromPoint?.(x, y) || fallback;
+    if (!element) return 'default';
+    const cursor = getComputedStyle(element).cursor;
+    if (cursor && cursor !== 'auto') return cursor;
+    if (element.closest('a[href]')) return 'pointer';
+    if (element.closest('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], [contenteditable="true"]')) return 'text';
+    const caret = document.caretRangeFromPoint?.(x, y);
+    if (caret?.startContainer.nodeType === Node.TEXT_NODE && getComputedStyle(element).userSelect !== 'none') return 'text';
+    return 'default';
+  } finally { if (hide) hide.media = 'all'; }
+}
+function cbsRenderCursor(pointer, cursor) {
+  if (pointer.dataset.cursor === cursor) return;
+  pointer.dataset.cursor = cursor;
+  pointer.replaceChildren();
+  pointer.style.background = '';
+  pointer.style.margin = '0';
+  pointer.style.width = '24px';
+  pointer.style.height = '24px';
+  pointer.style.display = cursor === 'none' ? 'none' : 'block';
+  // Reuse the page's custom cursor image and hotspot, without fetching it elsewhere.
+  const image = cursor.match(/^url\(("[^"]*"|'[^']*'|[^)]*)\)\s*(?:(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?))?/);
+  if (image) {
+    pointer.style.backgroundImage = `url(${image[1]})`;
+    pointer.style.backgroundPosition = '0 0';
+    pointer.style.backgroundRepeat = 'no-repeat';
+    pointer.style.backgroundSize = 'auto';
+    pointer.style.width = '128px'; pointer.style.height = '128px';
+    pointer.style.marginLeft = `-${image[2] || 0}px`; pointer.style.marginTop = `-${image[3] || 0}px`;
+    return;
+  }
+  let shape = '<path d="M1 1V18L5 14.5L8 21.5L11 20.2L8 13.5H13.5Z"/>';
+  if (cursor === 'pointer') {
+    shape = '<path d="M9 12V3a2 2 0 0 1 4 0v7l1-1a2 2 0 0 1 3 1 2 2 0 0 1 3 2 2 2 0 0 1 3 2v3l-4 6H10l-7-8a2 2 0 0 1 3-3l3 3Z" fill="white" stroke="black"/>';
+    pointer.style.margin = '-2px 0 0 -11px';
+  } else if (cursor === 'text' || cursor === 'vertical-text') {
+    shape = '<path d="M8 2h3l1 2 1-2h3M12 4v16M8 22h3l1-2 1 2h3" fill="none" stroke="black"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+    if (cursor === 'vertical-text') shape = `<g transform="rotate(90 12 12)">${shape}</g>`;
+  } else if (cursor === 'not-allowed' || cursor === 'no-drop') {
+    shape = '<circle cx="12" cy="12" r="9" fill="white" stroke="black"/><path d="M6 6l12 12" fill="none" stroke="black" stroke-width="2"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+  } else if (cursor === 'crosshair' || cursor === 'cell') {
+    shape = '<path d="M12 1v22M1 12h22" fill="none"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+  } else if (cursor === 'wait' || cursor === 'progress') {
+    shape = '<circle cx="12" cy="12" r="9" fill="white"/><path d="M12 5v7l5 3" fill="none"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+  } else if (cursor === 'grab' || cursor === 'grabbing') {
+    shape = '<path d="M5 13V7h3V4h3V3h3v2h3v3h3v9l-4 6H8l-6-8v-3Z"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+  } else if (cursor === 'move' || cursor === 'all-scroll' || cursor.includes('resize')) {
+    const vertical = /^(n|s|ns|row)-resize$/.test(cursor);
+    const horizontal = /^(e|w|ew|col)-resize$/.test(cursor);
+    shape = `${horizontal ? '' : '<path d="M12 1l-4 4h3v14H8l4 4 4-4h-3V5h3Z"/>'}${vertical ? '' : '<path d="M1 12l4-4v3h14V8l4 4-4 4v-3H5v3Z"/>'}`;
+    if (/^(ne|sw|nesw)-resize$/.test(cursor)) shape = '<path d="M12 1l-4 4h3v14H8l4 4 4-4h-3V5h3Z" transform="rotate(45 12 12)"/>';
+    if (/^(nw|se|nwse)-resize$/.test(cursor)) shape = '<path d="M12 1l-4 4h3v14H8l4 4 4-4h-3V5h3Z" transform="rotate(-45 12 12)"/>';
+    pointer.style.margin = '-12px 0 0 -12px';
+  } else if (cursor === 'zoom-in' || cursor === 'zoom-out') {
+    shape = `<circle cx="9" cy="9" r="7" fill="white"/><path d="M14 14l8 8M5 9h8${cursor === 'zoom-in' ? 'M9 5v8' : ''}" fill="none"/>`;
+  } else if (cursor === 'help' || cursor === 'context-menu' || cursor === 'copy' || cursor === 'alias') {
+    shape += `<text x="14" y="22" stroke="none" fill="black" font-size="12">${cursor === 'help' ? '?' : cursor === 'copy' ? '+' : cursor === 'alias' ? '↗' : '≡'}</text>`;
+  }
+  pointer.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="black" stroke="white" stroke-width="1.2" stroke-linejoin="round">${shape}</svg>`;
+}
+function cbsTrackCursor(pointer, fallback) {
+  if (!pointer.isConnected) { cbsPointerFrame = null; return; }
+  // The transform is the cursor hotspot; margins offset the artwork, not the hit-test.
+  const transform = getComputedStyle(pointer).transform;
+  const matrix = transform && transform !== 'none' && typeof DOMMatrixReadOnly !== 'undefined' ? new DOMMatrixReadOnly(transform) : null;
+  const point = matrix ? { x: matrix.m41, y: matrix.m42 } : cbsPointerPosition;
+  if (point) cbsRenderCursor(pointer, cbsPageCursor(point.x, point.y, fallback));
+  cbsPointerFrame = requestAnimationFrame(() => cbsTrackCursor(pointer, fallback));
+}
 function cbsReleasePointer() {
+  if (cbsPointerFrame !== null) cancelAnimationFrame(cbsPointerFrame);
+  cbsPointerFrame = null;
   document.getElementById('quizlith-answer-pointer')?.remove();
   document.getElementById('quizlith-pointer-style')?.remove();
   cbsPointerPosition = null;
@@ -666,7 +749,6 @@ async function cbsMovePointer(target, revision) {
     pointer.id = 'quizlith-answer-pointer';
     pointer.setAttribute('aria-hidden', 'true');
     pointer.style.cssText = 'position:fixed;left:0;top:0;width:17px;height:24px;margin:-1px 0 0 -1px;pointer-events:none;z-index:2147483647;filter:drop-shadow(0 1px 1px #0006)';
-    pointer.innerHTML = '<svg viewBox="0 0 17 24" width="17" height="24"><path d="M1 1 L1 18 L5 14.5 L8 21.5 L11 20.2 L8 13.5 L13.5 13.5 Z" fill="black" stroke="white" stroke-width="1.2" stroke-linejoin="round"/></svg>';
     document.documentElement.appendChild(pointer);
   }
   if (!document.getElementById('quizlith-pointer-style')) {
@@ -683,6 +765,9 @@ async function cbsMovePointer(target, revision) {
     return { transform: `translate(${start.x+(end.x-start.x)*t+curve}px, ${start.y+(end.y-start.y)*t-curve*0.45}px)`, offset: t };
   });
   pointer.style.transform = `translate(${start.x}px, ${start.y}px)`;
+  cbsRenderCursor(pointer, cbsPageCursor(start.x, start.y, target));
+  if (cbsPointerFrame !== null) cancelAnimationFrame(cbsPointerFrame);
+  cbsPointerFrame = requestAnimationFrame(() => cbsTrackCursor(pointer, target));
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animation = pointer.animate(frames, { duration: reduced ? 0 : Math.min(1100, Math.max(600, distance * 1.2)), easing: 'cubic-bezier(.42,0,.2,1)', fill: 'forwards' });
   cbsPointerAnimation = animation;
@@ -690,6 +775,7 @@ async function cbsMovePointer(target, revision) {
   if (revision !== cbsTypingRevision || !target.isConnected) { if (cbsPointerAnimation === animation) { cbsPointerAnimation = null; cbsReleasePointer(); } return false; }
   pointer.style.transform = `translate(${end.x}px, ${end.y}px)`;
   cbsPointerPosition = end;
+  cbsRenderCursor(pointer, cbsPageCursor(end.x, end.y, target));
   animation.cancel();
   cbsPointerAnimation = null;
   return true;

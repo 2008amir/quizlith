@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { solveQuestion } from '@/lib/solve.server';
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+const rules = [
+  ['define', 'direct answer or exact meaning'],
+  ['state', 'short, specific answer without unnecessary explanation'],
+  ['list', 'separate points without explanation'],
+  ['enumerate', 'number the points'],
+  ['outline', 'main points briefly'],
+  ['describe', 'features, appearance or process clearly in detail'],
+  ['explain', 'include how or why, not just a list'],
+  ['discuss', 'short introduction, separate paragraphs and a conclusion'],
+  ['differentiate', 'compare corresponding differences in a table'],
+  ['compare', 'include both similarities and differences'],
+  ['contrast', 'focus on differences'],
+  ['illustrate', 'relevant examples or a diagram'],
+  ['justify', 'valid supporting reasons'],
+  ['calculate', 'formula, working and final answer with units'],
+  ['analyse', 'break the topic into parts and examine each'],
+  ['evaluate', 'weigh advantages and disadvantages and reach a conclusion'],
+  ['summarize', 'only important points'],
+  ['classify', 'arrange items into appropriate groups'],
+  ['trace', 'development or stages in order'],
+  ['demonstrate', 'how something works or is performed'],
+  ['draw and label', 'clear labelled text diagram'],
+  ['five points', 'exactly the requested count'],
+  ['NOT / EXCEPT / ALL / BEST', 'Pay attention to NOT, EXCEPT, ALL and BEST'],
+  ['answer relevance', 'avoid irrelevant information'],
+] as const;
+describe.each(['gemini', 'groq'] as const)('%s examination instructions', provider => {
+  it.each(rules)('passes the uploaded rule for %s to the provider', async (command, expected) => {
+    vi.stubEnv(`${provider.toUpperCase()}_API_KEY`, 'test-key');
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      const system = provider === 'gemini' ? body.systemInstruction.parts[0].text : body.messages[0].content;
+      expect(system).toContain(expected);
+      expect(system).toContain('Never give only a list when asked to explain');
+      const result = JSON.stringify({ answer: 'Study response', explanation: '', confidence: 'Medium' });
+      return Response.json(provider === 'gemini'
+        ? { candidates: [{ content: { parts: [{ text: result }] } }] }
+        : { choices: [{ message: { content: result } }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await solveQuestion({ question: `Command: ${command}`, options: [], type: 'essay', brief: true, provider })).toMatchObject({ success: true });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});

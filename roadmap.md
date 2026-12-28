@@ -1,5 +1,10 @@
 # Current work
 
+## Cursor appearance and examination rules
+- [x] Follow page cursor styles throughout movement and at the answer, including hand, text, prohibited and custom images. Chromium verified appearance changes and real-mouse restoration; native OS cursor artwork cannot be read by extensions.
+- [x] Apply uploaded examination command-word rules to all shared AI answer paths; exact objective options and brief-mode rules retained. Existing history unchanged.
+- [x] All 230 regression tests passed; Chromium checked hand/text/prohibited cursors, live style changes and pointer restoration. Extension 1.9.11 packaged. Actual installed extension and live model compliance need the owner's check.
+
 ## Extension counts and shared sign-in
 - [x] Aligned Answers count columns; disabled objective movement uses reference direct-click selection.
 - [x] Published cookies shared; website sign-in status refreshes on account notices and focus. Browser checks exercised sign-in and sign-out in both directions.

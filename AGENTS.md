@@ -31,7 +31,7 @@ use the editor.
 
 ## Project rules
 
-- The Chrome extension source lives in `CBS-quiz-answers/`; its server address is set in `CBS-quiz-answers/config.js` and the first content-script `matches` entry of `manifest.json`. Why: one place to change when the published address changes.
+- The Chrome extension source lives in `CBS-quiz-answers/`; its server address is set in `CBS-quiz-answers/config.js` and the first content-script `matches` entry of `manifest.json`. The pages opened on install and uninstall use the separate `CBS_SITE_URL` in the same file. Why: one place to change when the published address changes.
 - After any change to the extension, rebuild `public/cbs-quiz-answers.zip` from that folder (without `test.html`). Why: the site's download button serves that file.
 - The extension calls `src/routes/api/public/solve.ts`; the web page calls the `solveQuiz` server function; both share `src/lib/solve.server.ts` and the rules in `src/lib/quiz.ts`. Why: one answer pipeline for both callers.
 - `CBS-quiz-backend/` is the retired local Express server, kept for reference only; do not extend it.
@@ -52,3 +52,4 @@ use the editor.
 - Billing prices/features persist in `billing_plans`; wallet entries are manual records, not bank transfers or subscription grants. Why: one editable price source and an auditable ledger without inventing payment processing.
 
 - Member session cookies are unpartitioned on published hosts and partitioned in previews; upgrades preserve verified old sessions and shared sign-out markers prevent legacy restoration. Why: the website and host-permitted extension must share one HTTP-only session.
+- Images the app shows are files inside the project (`src/assets` or `public`), not CDN asset pointers. Why: the user also deploys the project outside Lovable.

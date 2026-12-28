@@ -12,12 +12,12 @@ chrome.runtime.onInstalled.addListener(details => {
     });
   });
 
-  if(details.reason === 'install') void chrome.tabs.create({url:`${CBS_SERVER_URL}/`});
-  void chrome.runtime.setUninstallURL(`${CBS_SERVER_URL}/goodbye`);
+  if(details.reason === 'install') void chrome.tabs.create({url:`${CBS_SITE_URL}/`});
+  void chrome.runtime.setUninstallURL(`${CBS_SITE_URL}/goodbye`);
   console.log("CBS-quiz-answers installed.");
 });
 
-chrome.runtime.onStartup?.addListener(() => { void chrome.runtime.setUninstallURL(`${CBS_SERVER_URL}/goodbye`); });
+chrome.runtime.onStartup?.addListener(() => { void chrome.runtime.setUninstallURL(`${CBS_SITE_URL}/goodbye`); });
 
 // Display an error in the floating panel.
 async function showError(tabId, message) {

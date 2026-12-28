@@ -32,8 +32,9 @@ select { border: 1px solid var(--cbs-border); border-radius: 9px; background: va
 .password-input button { position: absolute; right: 0; top: 0; bottom: 0; width: 40px; padding: 0; background: transparent; color: var(--cbs-muted); }
 .usage-section { display: grid; grid-template-columns: minmax(0,1fr); align-items: center; gap: 10px; margin-top: 16px; padding: 14px 12px 12px; border-radius: 16px; background: var(--cbs-card); border: 1px solid var(--cbs-border); }
 .usage-counts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-.usage-counts div { display: flex; flex-direction: column; gap: 5px; }
-.usage-counts strong { color: var(--cbs-accent); font-size: 19px; letter-spacing: -.5px; }
+.usage-counts div { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; gap: 5px; padding: 4px 0; }
+.usage-counts div + div { border-left: 1px solid var(--cbs-border); }
+.usage-counts strong { color: var(--cbs-accent); font-size: 19px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 .usage-counts span { color: var(--cbs-muted); font-size: 10px; line-height: 1.4; }
 .usage-section p { grid-column: 1/-1; font-size: 10px; color: var(--cbs-muted); margin: 2px 0 0; }
 #usageMessage { font-size: 10px; color: var(--cbs-muted); margin: 8px 2px 0; }

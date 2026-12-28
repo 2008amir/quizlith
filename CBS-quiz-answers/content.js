@@ -567,7 +567,8 @@ async function cbsSelectInput(option, optionIndex, optionCount, place, revision)
   if (!target) return false;
 
   if (!await cbsMovePointer(target.closest('label') || target, revision)) return false;
-  cbsPressChoice(target);
+  if (cbsCursorMoving) cbsPressChoice(target);
+  else if (!target.checked) target.click();
   return true;
 }
 
@@ -614,7 +615,8 @@ async function cbsClickOptionElement(option, place, revision) {
   if (!best) return false;
 
   if (!await cbsMovePointer(best, revision)) return false;
-  cbsPressChoice(best);
+  if (cbsCursorMoving) cbsPressChoice(best);
+  else best.click();
   return true;
 }
 

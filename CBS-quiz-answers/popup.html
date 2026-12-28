@@ -52,11 +52,12 @@
 
     <div id="signedInSection" class="hidden">
     <div id="homeView">
-    <section class="usage-section">
+    <section class="usage-section" aria-labelledby="answersCountTitle">
+      <h3 id="answersCountTitle">Answers count</h3>
       <div class="usage-counts">
+        <div><strong id="answersTotal">—</strong><span>Total used</span></div>
+        <div><strong id="answersToday">—</strong><span>Today’s used</span></div>
         <div><strong id="remainingAnswers">—</strong><span>Remaining</span></div>
-        <div><strong id="answersToday">—</strong><span>Today</span></div>
-        <div><strong id="answersTotal">—</strong><span>Total</span></div>
       </div>
       <p>15 free answers daily · Resets at midnight UTC</p>
     </section>
@@ -139,7 +140,7 @@
 
     <footer>
       <span>AI By CodeBreakers FLEX</span>
-      <span>Version 1.9.9</span>
+      <span>Version 1.9.10</span>
     </footer>
 
   </main>

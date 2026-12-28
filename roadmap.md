@@ -1,5 +1,10 @@
 # Current work
 
+## Extension counts and shared sign-in
+- [x] Aligned Answers count columns; disabled objective movement uses reference direct-click selection.
+- [x] Published cookies shared; website sign-in status refreshes on account notices and focus. Browser checks exercised sign-in and sign-out in both directions.
+- [x] All 173 tests passed; Chromium checked counts and native/custom reference selection; extension 1.9.10 packaged. Native installed Chrome still needs the owner’s check.
+
 ## Exam focus and objective-only cursor
 - [x] Keep selection focus on the exam keyboard surface when provided.
 - [x] Essay arrow always enabled; popup and website clarify the objective-only switch.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
+beforeEach(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); HTMLElement.prototype.animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }) as unknown as Animation); });
 afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function detector() {
   vi.stubGlobal('CBSTheme', { subscribe: () => {} });
@@ -11,7 +11,7 @@ function detector() {
     analyzePage: () => { success: boolean; question: string; questionKey: string; options: string[]; error?: string };
     save: (result: { questionKey: string; answer: string; options: string[] }) => void; restore: () => Promise<number>;
     complete: (key: string) => void; fill: (answer: string) => Promise<boolean>;
-    apply: (result: { answer: string; options: string[] }) => Promise<{done: boolean}>;
+    apply: (result: { answer: string; options: string[]; cursorMoving?: boolean }) => Promise<{done: boolean}>;
   };
 }
 describe('one numbered question per extension request', () => {
@@ -25,7 +25,7 @@ describe('one numbered question per extension request', () => {
     });
     target.addEventListener('click', () => target.focus());
     const app = detector(), question = app.analyzePage();
-    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: true } as {answer: string; options: string[]})).toMatchObject({ done: true });
     expect(target.checked).toBe(true);
     expect(document.activeElement).toBe(exam);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
@@ -39,7 +39,7 @@ describe('one numbered question per extension request', () => {
     const next = vi.fn();
     target.closest('section')!.addEventListener('keydown', event => { if ((event as KeyboardEvent).key === 'n') next(); });
     const app = detector(), question = app.analyzePage();
-    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: true } as {answer: string; options: string[]})).toMatchObject({ done: true });
     expect(events).toEqual(['mousedown', 'mouseup', 'click', 'change']);
     expect(document.activeElement).toBe(target);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
@@ -54,7 +54,7 @@ describe('one numbered question per extension request', () => {
     target.addEventListener('click', () => target.setAttribute('aria-checked', 'true'));
     target.addEventListener('keydown', event => { if (event.key === 'n') next(); });
     const app = detector(), question = app.analyzePage();
-    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: true } as {answer: string; options: string[]})).toMatchObject({ done: true });
     expect(target.getAttribute('data-pressed')).toBe('true');
     expect(target.getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(target);
@@ -104,6 +104,32 @@ describe('one numbered question per extension request', () => {
     expect(app.analyzePage().question).toContain('largest');
     expect(await app.restore()).toBe(0);
     vi.restoreAllMocks();
+  });
+  it('matches reference native selection without press events, focus changes or repeat clicks when disabled', async () => {
+    document.body.innerHTML = '<section tabindex="0"><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section><button>Existing focus</button>';
+    const focused = document.querySelector('button')!; focused.focus();
+    const target = document.querySelector('[value="B"]') as HTMLInputElement;
+    const events: string[] = [];
+    for (const name of ['pointerdown', 'mousedown', 'mouseup', 'click', 'change']) target.addEventListener(name, () => events.push(name));
+    const app = detector(), question = app.analyzePage();
+    const answer = { answer: 'B. Mars', options: question.options, cursorMoving: false };
+    expect(await app.apply(answer)).toMatchObject({done:true});
+    expect(events).toEqual(['click', 'change']);
+    expect(document.activeElement).toBe(focused);
+    expect(await app.apply(answer)).toMatchObject({done:true});
+    expect(events).toEqual(['click', 'change']);
+  });
+  it('matches reference custom selection using only click when disabled', async () => {
+    document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><div role="radio" aria-checked="false">A. Earth</div><div role="radio" aria-checked="false">B. Mars</div></section><button>Existing focus</button>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 40 } as DOMRect);
+    const focused = document.querySelector('button')!; focused.focus();
+    const target = document.querySelectorAll('[role="radio"]')[1] as HTMLElement;
+    const press = vi.fn(); target.addEventListener('mousedown', press);
+    target.addEventListener('click', () => target.setAttribute('aria-checked', 'true'));
+    const app = detector(), question = app.analyzePage();
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false })).toMatchObject({done:true});
+    expect(target.getAttribute('aria-checked')).toBe('true');
+    expect(press).not.toHaveBeenCalled(); expect(document.activeElement).toBe(focused);
   });
   it('selects straight away without a moving arrow when it is disabled', async () => {
     document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';

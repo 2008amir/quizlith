@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), useSession: vi.fn(), header: vi.fn(), verify: vi.fn(), hash: vi.fn(), profile: vi.fn(), clear: vi.fn(), update: vi.fn(), select: vi.fn(), single: vi.fn(), maybeSingle: vi.fn(), remove: vi.fn(), in: vi.fn() }));
-vi.mock('@tanstack/react-start/server', () => ({ useSession: mock.useSession, getRequestHeader: mock.header, setResponseHeader: vi.fn() }));
+const mock = vi.hoisted(() => ({ url: vi.fn(), rpc: vi.fn(), from: vi.fn(), useSession: vi.fn(), header: vi.fn(), verify: vi.fn(), hash: vi.fn(), profile: vi.fn(), clear: vi.fn(), update: vi.fn(), select: vi.fn(), single: vi.fn(), maybeSingle: vi.fn(), remove: vi.fn(), in: vi.fn() }));
+vi.mock('@tanstack/react-start/server', () => ({ useSession: mock.useSession, getRequestHeader: mock.header, getRequestUrl: mock.url, setResponseHeader: vi.fn() }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { rpc: mock.rpc, from: mock.from } }));
 vi.mock('@/lib/member-password.server', () => ({ verifyPassword: mock.verify, hashPassword: mock.hash }));
 vi.mock('@/lib/accounts.server', () => ({ ensureProfile: mock.profile }));
-import { memberSession, signInMember, takePasswordAttempt } from '@/lib/member-auth.server';
+import { memberSession, signInMember, signOutMember, takePasswordAttempt } from '@/lib/member-auth.server';
 beforeEach(() => {
   vi.resetAllMocks();
   process.env['CBS_SESSION_SECRET'] = 'test-session-secret-only-for-unit-test-12345678';
+  mock.url.mockReturnValue(new URL('https://bright-idea-garden-293.lovable.app'));
   mock.header.mockReturnValue('address'); mock.rpc.mockResolvedValue({ data: true, error: null });
   mock.from.mockReturnValue({ select: mock.select, delete: mock.remove });
   mock.select.mockReturnValue({ eq: () => ({ single: mock.single, maybeSingle: mock.maybeSingle }) });
@@ -44,8 +45,8 @@ describe('server-owned sign-in checks', () => {
     mock.verify.mockResolvedValue(true);
     await signInMember('learner@example.test','12345678');
     expect(mock.in).toHaveBeenCalledWith('key',['person:learner@example.test:address','person:learner@example.test']);
-    expect(mock.update).toHaveBeenCalledWith({ memberId:'verified',version:3 });
-    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ cookie: expect.objectContaining({ httpOnly:true,secure:true,sameSite:'none',partitioned:true }) }));
+    expect(mock.update).toHaveBeenCalledWith({ memberId:'verified',version:3,migrated:true });
+    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ cookie: expect.objectContaining({ httpOnly:true,secure:true,sameSite:'none',partitioned:false }) }));
   });
   it('records last app use only after the current session is verified', async () => {
     mock.useSession.mockResolvedValue({ data: {memberId:'member',version:2},clear:mock.clear });
@@ -58,8 +59,38 @@ describe('server-owned sign-in checks', () => {
     expect(activity).toHaveBeenCalledWith(expect.stringContaining('last_seen_at.is.null,last_seen_at.lt.'));
   });
   it('rejects an old password version and clears the old session', async () => {
-    mock.useSession.mockResolvedValue({ data: {memberId:'member',version:1},clear:mock.clear });
+    mock.useSession.mockResolvedValue({ data: {memberId:'member',version:1},clear:mock.clear,update:mock.update });
     mock.maybeSingle.mockResolvedValue({ data: { id:'member',session_version:2,disabled:false },error:null });
     expect(await memberSession()).toBeNull(); expect(mock.clear).toHaveBeenCalled(); expect(mock.from).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('shared encrypted member cookie', () => {
+  it('keeps a shared signed-out marker so an old cookie cannot restore sign-in', async () => {
+    await signOutMember();
+    expect(mock.update).toHaveBeenCalledWith({ memberId: null, version: null, migrated: true });
+    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ name: 'cbs-member-v2', cookie: expect.objectContaining({partitioned:false}) }));
+    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ name: 'cbs-member-v1', cookie: expect.objectContaining({partitioned:true}) }));
+  });
+  it('does not read the legacy cookie after shared sign-out', async () => {
+    mock.useSession.mockResolvedValue({data:{memberId:null,version:null,migrated:true},clear:mock.clear,update:mock.update});
+    expect(await memberSession()).toBeNull();
+    expect(mock.useSession).toHaveBeenCalledTimes(1);
+    expect(mock.from).not.toHaveBeenCalled();
+  });
+  it('migrates an existing website session and verifies its account version', async () => {
+    const shared = {data:{} as {memberId?:string;version?:number;migrated?:boolean},clear:mock.clear,update:vi.fn(async (data) => {Object.assign(shared.data,data);})};
+    const old = {data:{memberId:'member',version:2},clear:vi.fn()};
+    mock.useSession.mockResolvedValueOnce(shared).mockResolvedValueOnce(old);
+    mock.maybeSingle.mockResolvedValue({data:{id:'member',email:'member@example.test',display_name:'Member',session_version:2,disabled:false},error:null});
+    mock.from.mockReturnValueOnce({select:mock.select}).mockReturnValueOnce({update:()=>({eq:()=>({or:async()=>({error:null})})})});
+    expect(await memberSession()).toMatchObject({id:'member'});
+    expect(shared.update).toHaveBeenCalledWith({memberId:'member',version:2,migrated:true});
+    expect(old.clear).toHaveBeenCalledOnce();
+  });
+});
+
+it.each(['https://id-preview--example.lovable.app', 'https://id-preview-6--example.lovable.app', 'https://preview-abcd--example.lovable.app'])('keeps iframe sessions partitioned at %s', async url => {
+  mock.url.mockReturnValue(new URL(url)); await signOutMember();
+  expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({name:'cbs-member-v2',cookie:expect.objectContaining({partitioned:true})}));
 });

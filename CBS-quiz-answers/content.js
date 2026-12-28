@@ -542,7 +542,10 @@ function cbsPressChoice(target) {
   };
   pointer('pointerdown', 1);
   target.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
-  const focusTarget = target.closest('input, button, a[href], [tabindex], [role="radio"], [role="option"], [role="button"]') || target;
+  // Exams often ignore navigation keys originating from form controls. Their
+  // focusable question container is the keyboard surface, not the radio itself.
+  const examFocus = target.parentElement?.closest('[tabindex]');
+  const focusTarget = examFocus || target.closest('input, button, a[href], [tabindex], [role="radio"], [role="option"], [role="button"]') || target;
   const temporaryTabIndex = !focusTarget.hasAttribute('tabindex') && focusTarget.tabIndex < 0;
   if (temporaryTabIndex) focusTarget.setAttribute('tabindex', '-1');
   focusTarget.focus({ preventScroll: true });
@@ -550,6 +553,8 @@ function cbsPressChoice(target) {
   target.dispatchEvent(new MouseEvent('mouseup', { ...init, buttons: 0 }));
   // Repeated requests must not toggle an already selected checkbox off.
   if (!(target instanceof HTMLInputElement && target.type === 'checkbox' && target.checked)) target.click();
+  // The site's click handler may focus the input again; restore its keyboard surface.
+  if (examFocus?.isConnected) examFocus.focus({ preventScroll: true });
   // Removing tabindex while focused makes Chromium drop focus from custom cards.
   if (temporaryTabIndex) focusTarget.addEventListener('blur', () => {
     if (focusTarget.getAttribute('tabindex') === '-1') focusTarget.removeAttribute('tabindex');
@@ -786,7 +791,7 @@ async function cbsRestoreSaved(revision, skipKey) {
 
 async function applyAnswerToPage(result, revision) {
   const options = result.options || [];
-  cbsCursorMoving = result.cursorMoving !== false;
+  cbsCursorMoving = options.length === 0 || result.cursorMoving !== false;
 
   if (options.length) {
     const index = cbsMatchOption(result.answer, options);

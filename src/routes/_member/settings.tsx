@@ -189,10 +189,10 @@ function Settings() {
           </div>}
           <div className="flex items-start justify-between gap-4 rounded-xl bg-secondary/50 p-4">
             <div>
-              <Label htmlFor="cursor-moving">Moving arrow</Label>
+              <Label htmlFor="cursor-moving">Objective moving arrow</Label>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                In the extension, the arrow travels to the answer before it is selected or typed.
-                Disable to select answers straight away.
+                In the extension, the arrow travels to objective answers before selecting them.
+                Disable to select objective answers straight away. Essay answers always use the moving arrow.
               </p>
             </div>
             <Switch id="cursor-moving" checked={cursorMoving} onCheckedChange={setCursorMoving} />

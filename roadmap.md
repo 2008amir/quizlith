@@ -1,5 +1,10 @@
 # Current work
 
+## Exam focus and objective-only cursor
+- [x] Keep selection focus on the exam keyboard surface when provided.
+- [x] Essay arrow always enabled; popup and website clarify the objective-only switch.
+- [x] All 163 tests and Chromium simulations passed; extension 1.9.9 packaged and build OK. Real exam site verification waits for the owner’s Chrome test.
+
 ## Keyboard-ready objective selection
 - [x] Remove manual answer-count reload while keeping automatic updates.
 - [x] Press native and custom choices normally and retain exam keyboard focus.

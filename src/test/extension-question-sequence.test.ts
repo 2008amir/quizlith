@@ -15,6 +15,22 @@ function detector() {
   };
 }
 describe('one numbered question per extension request', () => {
+  it('returns focus to the exam keyboard surface instead of the selected radio', async () => {
+    document.body.innerHTML = '<section tabindex="0"><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';
+    const exam = document.querySelector('section')!;
+    const target = document.querySelector('[value="B"]') as HTMLInputElement;
+    const next = vi.fn();
+    exam.addEventListener('keydown', event => {
+      if (event.target === exam && (event as KeyboardEvent).key === 'n') next();
+    });
+    target.addEventListener('click', () => target.focus());
+    const app = detector(), question = app.analyzePage();
+    expect(await app.apply({ answer: 'B. Mars', options: question.options, cursorMoving: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(target.checked).toBe(true);
+    expect(document.activeElement).toBe(exam);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    expect(next).toHaveBeenCalledOnce();
+  });
   it('presses a native option and leaves N available to the exam keyboard handler', async () => {
     document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';
     const target = document.querySelector('[value="B"]') as HTMLInputElement;
@@ -109,6 +125,17 @@ describe('one numbered question per extension request', () => {
     expect((document.querySelector('[aria-label="First answer"]') as HTMLTextAreaElement).value).toBe('First essay');
     expect((document.querySelector('[aria-label="Second answer"]') as HTMLTextAreaElement).value).toBe('Second essay');
     vi.restoreAllMocks();
+  });
+  it('always moves the essay arrow even when the objective arrow switch is off', async () => {
+    document.body.innerHTML = '<section><h2>Question 1</h2><p>Explain a noun.</p><textarea aria-label="Essay answer"></textarea></section>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 40 } as DOMRect);
+    const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }) as unknown as Animation);
+    HTMLElement.prototype.animate = animate;
+    const app = detector(); app.analyzePage();
+    expect(await app.apply({ answer: 'A noun names a person, place or thing.', options: [], cursorMoving: false, type: 'essay', humanTyping: false } as {answer: string; options: string[]})).toMatchObject({ done: true });
+    expect(animate).toHaveBeenCalledOnce();
+    expect((document.querySelector('textarea') as HTMLTextAreaElement).value).toBe('A noun names a person, place or thing.');
+    expect(document.activeElement).toBe(document.querySelector('textarea'));
   });
   it('waits for the moving pointer before selecting an objective option', async () => {
     document.body.innerHTML = '<section><h2>Question 1</h2><p>Which planet is red?</p><label><input type="radio" name="q1" value="A">A. Earth</label><label><input type="radio" name="q1" value="B">B. Mars</label></section>';

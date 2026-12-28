@@ -1,5 +1,9 @@
 # Current work
 
+## Direct Vercel hosting
+- [ ] Serve the original app directly on Vercel rather than forwarding the published HTML; waiting for the owner to choose independent hosting or Cloud for secure requests only.
+- [ ] Preserve the original sign-in pages, private access checks and existing account data during the hosting change.
+
 ## Vercel forwarding and live updates
 - [x] Forward all Vercel requests to the published Lovable app without private Vercel keys; forwarding configuration tested.
 - [x] Add data-free, access-controlled live notifications for members, admins and public plans.

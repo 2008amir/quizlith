@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quizlith",
-  "version": "1.9.14",
+  "version": "1.9.15",
   "incognito": "not_allowed",
   "description": "Quizlith \u2014 AI By CodeBreakers FLEX.",
   "permissions": [
@@ -11,6 +11,7 @@
     "storage"
   ],
   "host_permissions": [
+    "https://quizlith.codebreakers.uk/*",
     "https://*.lovable.app/*"
   ],
   "icons": {
@@ -37,7 +38,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://bright-idea-garden-293.lovable.app/*"
+        "https://quizlith.codebreakers.uk/*"
       ],
       "js": [
         "config.js",

@@ -46,8 +46,11 @@ describe("extension welcome and goodbye", () => {
     expect(app.uninstall).toHaveBeenCalledWith("https://site.test/goodbye");
   });
   it("uses the public website domain for welcome and goodbye", () => {
-    expect(readFileSync("CBS-quiz-answers/config.js", "utf8")).toContain(
-      'const CBS_SITE_URL = "https://quizlith.codebreakers.uk";',
-    );
+    const config = readFileSync("CBS-quiz-answers/config.js", "utf8");
+    expect(config).toContain('const CBS_SERVER_URL = "https://quizlith.codebreakers.uk";');
+    expect(config).toContain("const CBS_SITE_URL = CBS_SERVER_URL;");
+    const manifest = JSON.parse(readFileSync("CBS-quiz-answers/manifest.json", "utf8"));
+    expect(manifest.host_permissions).toContain("https://quizlith.codebreakers.uk/*");
+    expect(manifest.content_scripts[0].matches).toEqual(["https://quizlith.codebreakers.uk/*"]);
   });
 });

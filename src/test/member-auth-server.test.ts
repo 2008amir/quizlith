@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), useSession: vi.fn(), header: vi.fn(), verify: vi.fn(), hash: vi.fn(), profile: vi.fn(), clear: vi.fn(), update: vi.fn(), select: vi.fn(), single: vi.fn(), maybeSingle: vi.fn(), remove: vi.fn(), in: vi.fn() }));
-vi.mock('@tanstack/react-start/server', () => ({ useSession: mock.useSession, getRequestHeader: mock.header, getRequestUrl: () => new URL('https://bright-idea-garden-293.lovable.app/'), setResponseHeader: vi.fn() }));
+vi.mock('@tanstack/react-start/server', () => ({ useSession: mock.useSession, getRequestHeader: mock.header, setResponseHeader: vi.fn() }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { rpc: mock.rpc, from: mock.from } }));
 vi.mock('@/lib/member-password.server', () => ({ verifyPassword: mock.verify, hashPassword: mock.hash }));
 vi.mock('@/lib/accounts.server', () => ({ ensureProfile: mock.profile }));
-import { memberSession, signInMember, signOutMember, takePasswordAttempt } from '@/lib/member-auth.server';
+import { memberSession, signInMember, takePasswordAttempt } from '@/lib/member-auth.server';
 beforeEach(() => {
   vi.resetAllMocks();
   process.env['CBS_SESSION_SECRET'] = 'test-session-secret-only-for-unit-test-12345678';
@@ -45,12 +45,7 @@ describe('server-owned sign-in checks', () => {
     await signInMember('learner@example.test','12345678');
     expect(mock.in).toHaveBeenCalledWith('key',['person:learner@example.test:address','person:learner@example.test']);
     expect(mock.update).toHaveBeenCalledWith({ memberId:'verified',version:3 });
-    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ name: 'cbs-member-shared-v2', cookie: expect.objectContaining({ httpOnly:true,secure:true,sameSite:'none',partitioned:false }) }));
-  });
-  it('clears the same shared cookie on extension or website sign-out', async () => {
-    await signOutMember();
-    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ name: 'cbs-member-shared-v2', cookie: expect.objectContaining({ partitioned:false }) }));
-    expect(mock.clear).toHaveBeenCalledOnce();
+    expect(mock.useSession).toHaveBeenCalledWith(expect.objectContaining({ cookie: expect.objectContaining({ httpOnly:true,secure:true,sameSite:'none',partitioned:true }) }));
   });
   it('records last app use only after the current session is verified', async () => {
     mock.useSession.mockResolvedValue({ data: {memberId:'member',version:2},clear:mock.clear });

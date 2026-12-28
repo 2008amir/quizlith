@@ -1,10 +1,5 @@
 # Current work
 
-## Shared session and keyboard activation
-- [x] Published site and extension use one unpartitioned private cookie; preview keeps its separate partition. Open website refreshes its root session.
-- [x] Disabled-cursor objective selection sends no mouse/pointer press events; Total left, Today centre, Remaining right.
-- [x] All 176 tests passed; browser checked website signup → extension account, extension sign-out → website, extension sign-in → website and website sign-out → extension. Selection and popup simulations passed; extension 1.9.10 packaged. Native installed Chrome and the real exam still require the owner’s check.
-
 ## Exam focus and objective-only cursor
 - [x] Keep selection focus on the exam keyboard surface when provided.
 - [x] Essay arrow always enabled; popup and website clarify the objective-only switch.

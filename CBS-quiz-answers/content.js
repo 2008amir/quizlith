@@ -540,10 +540,8 @@ function cbsPressChoice(target) {
       ...init, buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true
     }));
   };
-  if (cbsCursorMoving) {
-    pointer('pointerdown', 1);
-    target.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
-  }
+  pointer('pointerdown', 1);
+  target.dispatchEvent(new MouseEvent('mousedown', { ...init, buttons: 1 }));
   // Exams often ignore navigation keys originating from form controls. Their
   // focusable question container is the keyboard surface, not the radio itself.
   const examFocus = target.parentElement?.closest('[tabindex]');
@@ -551,12 +549,8 @@ function cbsPressChoice(target) {
   const temporaryTabIndex = !focusTarget.hasAttribute('tabindex') && focusTarget.tabIndex < 0;
   if (temporaryTabIndex) focusTarget.setAttribute('tabindex', '-1');
   focusTarget.focus({ preventScroll: true });
-  if (cbsCursorMoving) {
-    pointer('pointerup', 0);
-    target.dispatchEvent(new MouseEvent('mouseup', { ...init, buttons: 0 }));
-  }
-  // click() has detail=0, matching keyboard activation, and still invokes native
-  // input behaviour and the exam's click/change handlers without mouse movement.
+  pointer('pointerup', 0);
+  target.dispatchEvent(new MouseEvent('mouseup', { ...init, buttons: 0 }));
   // Repeated requests must not toggle an already selected checkbox off.
   if (!(target instanceof HTMLInputElement && target.type === 'checkbox' && target.checked)) target.click();
   // The site's click handler may focus the input again; restore its keyboard surface.

@@ -19,7 +19,6 @@
     } catch { /* An extension update can invalidate the old script; reloading restores it. */ }
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.accountChangedAt) send('ACCOUNT_CHANGED');
     if (area === 'local' && (changes.selectedTheme || changes.selectedProvider || changes.accountChangedAt)) void savedPreferences().then(preferences => send('PREFERENCES', preferences));
   });
   window.postMessage({ channel: 'cbs-account-ready' }, window.location.origin);

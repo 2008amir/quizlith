@@ -1,13 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useRouter } from "@tanstack/react-router";
 // Talks to the installed extension's website-scoped script. The website and the extension
 // share the member's sign-in through the website itself, so only appearance preferences and
 // "the account changed" notices travel here: never credentials.
 const CHANNEL = "cbs-account-bridge";
 export function SharedLogin({ accountId }: { accountId: string | null | undefined }) {
   const queryClient = useQueryClient();
-  const router = useRouter();
   const post = useRef<(action: string, preferences?: unknown) => void>(() => {});
   useEffect(() => {
     const nonce = crypto.randomUUID();
@@ -32,13 +30,9 @@ export function SharedLogin({ accountId }: { accountId: string | null | undefine
         event.data?.channel !== CHANNEL ||
         event.data?.direction !== "extension" ||
         event.data?.nonce !== nonce ||
-        !["PREFERENCES", "ACCOUNT_CHANGED"].includes(event.data?.action)
+        event.data?.action !== "PREFERENCES"
       )
         return;
-      if (event.data.action === "ACCOUNT_CHANGED") {
-        void router.invalidate();
-        return;
-      }
       const theme = event.data.preferences?.theme;
       if (["light", "dark", "glass"].includes(theme))
         document.documentElement.dataset["siteTheme"] = theme;
@@ -48,7 +42,6 @@ export function SharedLogin({ accountId }: { accountId: string | null | undefine
       post.current("SET_PREFERENCES", (event as CustomEvent).detail);
     const refreshAnswers = () => {
       if (document.visibilityState !== "visible") return;
-      void router.invalidate();
       for (const key of ["member", "history", "usage", "referrals"]) void queryClient.invalidateQueries({ queryKey: [key] });
     };
     window.addEventListener("focus", refreshAnswers);
@@ -63,7 +56,7 @@ export function SharedLogin({ accountId }: { accountId: string | null | undefine
       window.removeEventListener("message", receive);
       window.removeEventListener("cbs-preferences-saved", preferences);
     };
-  }, [queryClient, router]);
+  }, [queryClient]);
   const known = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (accountId === undefined) return;

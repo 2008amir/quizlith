@@ -81,6 +81,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // On Vercel the app renders in the browser; only the Lovable-hosted server runs
+  // account and answer code, so nothing there needs the database's private key.
+  ssr: import.meta.env.VITE_CLIENT_ONLY !== "1",
   headers: () => ({ "Cache-Control": "private, no-store" }),
   beforeLoad: async () => ({ session: await checkSession(() => getMemberSession()) }),
   head: () => ({

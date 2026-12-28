@@ -9,10 +9,21 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// Vercel serves the app's own pages while the Lovable-hosted server keeps the private
+// account and answer work. A Vercel build therefore renders in the browser and writes
+// static documents, so no app code and no private key ever runs on Vercel.
+const clientOnly = process.env["VITE_CLIENT_ONLY"] === "1";
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    ...(clientOnly ? { prerender: { enabled: true, crawlLinks: false } } : {}),
+  },
+  vite: {
+    define: {
+      "import.meta.env.VITE_CLIENT_ONLY": JSON.stringify(clientOnly ? "1" : ""),
+    },
   },
 });

@@ -54,5 +54,5 @@ use the editor.
 - Member session cookies are unpartitioned on published hosts and partitioned in previews; upgrades preserve verified old sessions and shared sign-out markers prevent legacy restoration. Why: the website and host-permitted extension must share one HTTP-only session.
 - Images the app shows are files inside the project (`src/assets` or `public`), not CDN asset pointers. Why: the user also deploys the project outside Lovable.
 
-- Vercel forwards the entire app to the published Lovable origin with no local server or private keys; keep all assets and RPCs on that same upstream release. Why: sessions, role verification and privileged data stay in Lovable Cloud without mismatched server-function hashes.
+- Vercel builds and serves the app's own static pages; only `/_serverFn/*` and `/api/*` are rewritten to the published Lovable origin, and the Vercel build sets `VITE_CLIENT_ONLY=1` so the app renders in the browser. Why: Vercel never holds a private key, while sessions, role verification and privileged data stay in Lovable Cloud.
 - Live changes use data-free private Broadcast doorbells, authorized by short-lived random topics issued from verified member sessions and current roles; browser clients only refetch through existing server functions. Why: app-owned accounts must not gain direct access to private tables or publish forged changes.

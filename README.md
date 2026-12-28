@@ -21,12 +21,15 @@ npm i
 npm run dev
 ```
 
-## Vercel forwarding deployment
+## Vercel deployment
 
-`vercel.json` makes Vercel a forwarding layer for the whole published app, including
-pages, assets, server functions and extension endpoints. Vercel does not build or
-run the app server and needs no database, session or AI secrets. Private keys,
-member-cookie verification and member/admin checks stay in Lovable Cloud.
+`vercel.json` makes Vercel build and serve this app's own pages. Only the secure
+work — server functions under `/_serverFn/*` and the extension endpoints under
+`/api/*` — is sent to the published Lovable app, which holds the database keys and
+checks every member and admin.
+
+The Vercel build sets `VITE_CLIENT_ONLY=1`, so the app renders in the browser and no
+app code or private key runs on Vercel.
 
 1. Publish changes in Lovable first. The forwarding destination is
    `https://bright-idea-garden-293.lovable.app` (never point it back to the Vercel domain).
@@ -37,6 +40,6 @@ member-cookie verification and member/admin checks stay in Lovable Cloud.
 4. Test sign-in, support and the extension on the custom domain. Its cookies are
    separate from the old Lovable address, so sign in once on the custom domain.
 
-Future app changes go live on Vercel when the Lovable app is published. Redeploy
-Vercel only when the forwarding configuration changes. This is not a standalone
-Vercel backend: availability depends on the published Lovable app.
+Page changes reach Vercel when the repository is redeployed; account and answer
+changes reach it when the Lovable app is published. Availability depends on the
+published Lovable app.

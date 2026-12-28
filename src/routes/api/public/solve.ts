@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/public/solve")({
           const token = request.headers.get('X-CBS-Browser');
           if (!token) throw new AccountError('Reload the updated extension to load your browser allowance.', 400);
           const browserId = await registerBrowser(userId, token);
-          const result = await solveForAccount(userId, parsed.input, request.signal, browserId);
+          const result = await solveForAccount(userId, parsed.input, request.signal, browserId, false, 'extension');
           if (result.success) {
             const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
             const { data: profile } = await supabaseAdmin.from('profiles').select('human_typing,typing_speed,cursor_moving,answer_box,error_notify').eq('id',userId).single();

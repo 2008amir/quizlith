@@ -1294,6 +1294,7 @@ chrome.runtime.onMessage.addListener(
           catch { autoSelect = { done: false, message: 'Could not enter the answer. Please copy it from the panel.' }; }
           if (revision !== cbsTypingRevision) return;
           // The answer came back but could not be put on the page: with the box hidden, signal that too.
+          if (!autoSelect.done) { try { void chrome.runtime.sendMessage({ action: 'REPORT_ERROR', message: autoSelect.message || 'The answer could not be entered on the page.' }).catch(() => {}); } catch {} }
           if (!autoSelect.done) await cbsSignalError(failed, revision).catch(() => 'none');
           if (revision !== cbsTypingRevision) return;
           if (result.questionKey && (result.options || []).length) cbsSavedAnswers.set(result.questionKey, { answer: result.answer, options: result.options });

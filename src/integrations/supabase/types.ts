@@ -96,6 +96,46 @@ export type Database = {
           },
         ]
       }
+      answer_errors: {
+        Row: {
+          created_at: string
+          detail: string
+          extension_version: string
+          id: string
+          message: string
+          page_host: string
+          question: string
+          source: string
+          stage: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string
+          extension_version?: string
+          id?: string
+          message: string
+          page_host?: string
+          question?: string
+          source: string
+          stage?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          extension_version?: string
+          id?: string
+          message?: string
+          page_host?: string
+          question?: string
+          source?: string
+          stage?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       answer_requests: {
         Row: {
           answer: string | null

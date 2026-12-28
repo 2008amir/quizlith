@@ -20,7 +20,8 @@ chrome.runtime.onInstalled.addListener(details => {
 chrome.runtime.onStartup?.addListener(() => { void chrome.runtime.setUninstallURL(`${CBS_SITE_URL}/goodbye`); });
 
 // Display an error in the floating panel.
-async function showError(tabId, message) {
+async function showError(tabId, message, alreadyLogged = false) {
+  if (!alreadyLogged) void reportError('extension', message, tabId);
   try {
     await chrome.tabs.sendMessage(tabId, {
       action: "SHOW_ANSWER_PANEL",
@@ -46,6 +47,38 @@ async function showSignInRequired(tabId) {
   });
 }
 
+// Errors the server cannot see (no connection, time-outs, nothing detected) are sent to the
+// admin error log. Ones that cannot be sent now wait in storage for the next attempt.
+async function reportError(stage, message, tabId, detail = '') {
+  try {
+    let host = '';
+    try { host = new URL((await chrome.tabs.get(tabId)).url || '').host; } catch {}
+    const entry = { stage, message: String(message || '').slice(0, 500), detail: String(detail || '').slice(0, 500), host, version: chrome.runtime.getManifest?.().version || '', at: Date.now() };
+    const { pendingErrors = [] } = await chrome.storage.local.get('pendingErrors');
+    const queue = [...(Array.isArray(pendingErrors) ? pendingErrors : []), entry].slice(-30);
+    await chrome.storage.local.set({ pendingErrors: queue });
+    await flushErrors();
+  } catch {}
+}
+let flushing = false;
+async function flushErrors() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    const { pendingErrors = [] } = await chrome.storage.local.get('pendingErrors');
+    if (!Array.isArray(pendingErrors) || !pendingErrors.length) return;
+    const response = await CBSAuth.apiFetch(`${CBS_SERVER_URL}/api/public/error-report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ errors: pendingErrors }) });
+    // Signed out: nobody to attribute them to, so they are dropped rather than kept forever.
+    if (response.ok || response.status === 401 || response.status === 400) {
+      const now = (await chrome.storage.local.get('pendingErrors')).pendingErrors || [];
+      await chrome.storage.local.set({ pendingErrors: now.filter(item => !pendingErrors.some(sent => sent.at === item.at && sent.message === item.message)) });
+    }
+  } catch {} finally { flushing = false; }
+}
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+// A confirmed sign-in is trusted for a few minutes so each answer does not start with an extra check.
+let signedInUntil = 0;
+
 // Analyze the question and request an AI answer.
 
 // Only the newest request counts: starting a new one drops the one in progress.
@@ -59,7 +92,7 @@ async function solveActiveTab(tabId) {
 
   const tab = chrome.tabs.get ? await chrome.tabs.get(tabId) : null;
   if (chrome.extension?.inIncognitoContext || tab?.incognito) {
-    await showError(tabId, 'Quizlith is not available in incognito. Use a normal browser window.');
+    await showError(tabId, 'Quizlith is not available in incognito. Use a normal browser window.', true);
     return;
   }
 
@@ -70,11 +103,14 @@ async function solveActiveTab(tabId) {
   const controller = new AbortController();
   activeController = controller;
 
-  const session = await CBSAuth.session();
-  if (isStale()) return;
-  if (!session) {
-    await showSignInRequired(tabId);
-    return;
+  if (Date.now() > signedInUntil) {
+    const session = await CBSAuth.session();
+    if (isStale()) return;
+    if (!session) {
+      await showSignInRequired(tabId);
+      return;
+    }
+    signedInUntil = Date.now() + 5 * 60_000;
   }
   // Detect the question first.
   const detected = await chrome.tabs.sendMessage(tabId, {
@@ -105,43 +141,63 @@ async function solveActiveTab(tabId) {
   let response;
   let result;
 
-  try {
-    response = await CBSAuth.apiFetch(CBS_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        question: detected.question,
-        options: detected.options || [],
-        type: detected.type || "unknown",
-        brief: true // The panel shows the answer only, so skip the explanation.
-      }),
-      signal: controller.signal
-    });
+  const body = JSON.stringify({
+    question: detected.question,
+    options: detected.options || [],
+    type: detected.type || "unknown",
+    brief: true // The panel shows the answer only, so skip the explanation.
+  });
 
-    result = await response.json();
-  } catch (error) {
-    // A newer request replaced this one: drop it quietly.
-    if (isStale() || error.name === "AbortError") return;
-
-    throw new Error(error.message || (response
-      ? "Invalid response from AI backend."
-      : "Could not reach the answer service. Check your internet connection."));
+  // A dropped connection or a gateway hiccup is tried again quietly before it becomes an error.
+  for (let tryNumber = 0; ; tryNumber++) {
+    response = undefined;
+    try {
+      response = await CBSAuth.apiFetch(CBS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: controller.signal
+      });
+      result = await response.json();
+      if (response.status >= 502 && response.status <= 504 && tryNumber < 1 && !isStale()) {
+        await wait(400);
+        continue;
+      }
+      break;
+    } catch (error) {
+      // A newer request replaced this one: drop it quietly.
+      if (isStale() || error.name === "AbortError") return;
+      const timedOut = /took too long/.test(error.message || '');
+      if (!timedOut && tryNumber < 2) {
+        await wait(400 * (tryNumber + 1));
+        if (isStale()) return;
+        continue;
+      }
+      const shown = timedOut ? error.message : response
+        ? "The answer service sent an unreadable reply. Please try again."
+        : "Could not reach the answer service. Check your internet connection.";
+      void reportError('connection', shown, tabId, `${error.name || 'Error'}: ${error.message || ''}${response ? ` (status ${response.status})` : ''} after ${tryNumber + 1} tries`);
+      const failure = new Error(shown);
+      failure.alreadyLogged = true;
+      throw failure;
+    }
   }
 
   if (isStale()) return;
 
   if (response.status === 401) {
+    signedInUntil = 0;
     await showSignInRequired(tabId);
     return;
   }
 
   if (!response.ok || !result.success) {
-    throw new Error(
-      result.error || "AI could not generate an answer."
-    );
+    // The server recorded this one itself.
+    const failure = new Error(result.error || "AI could not generate an answer.");
+    failure.alreadyLogged = true;
+    throw failure;
   }
+  void flushErrors();
 
   const completeResult = {
     ...detected,
@@ -175,7 +231,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     console.error("Right-click error:", error.message);
 
     if (tab?.id) {
-      await showError(tab.id, error.message);
+      await showError(tab.id, error.message, error.alreadyLogged === true);
     }
   }
 });
@@ -192,7 +248,7 @@ async function solveFromShortcut(tabId) {
     await solveActiveTab(tabId);
   } catch (error) {
     console.error("Keyboard shortcut error:", error.message);
-    await showError(tabId, error.message);
+    await showError(tabId, error.message, error.alreadyLogged === true);
   }
 }
 chrome.commands.onCommand.addListener(async (command) => {
@@ -240,6 +296,7 @@ chrome.runtime.onMessage.addListener(
       try { trusted = sender.frameId === 0 && new URL(sender.url || '').origin === new URL(CBS_SERVER_URL).origin && !sender.tab?.incognito; } catch {}
       if (!trusted) { sendResponse({ success: false }); return false; }
       requestCount++;
+      signedInUntil = 0;
       activeController?.abort();
       void (async () => {
         await chrome.storage.local.remove(['lastResult', 'lastError']);
@@ -247,6 +304,13 @@ chrome.runtime.onMessage.addListener(
         sendResponse({ success: true });
       })().catch(() => sendResponse({ success: false }));
       return true;
+    }
+
+    // The answer arrived but the page would not take it.
+    if (message.action === 'REPORT_ERROR') {
+      if (sender.tab?.id && typeof message.message === 'string') void reportError('page', message.message, sender.tab.id);
+      sendResponse({ success: true });
+      return false;
     }
 
     if (message.action === "GET_USAGE") {

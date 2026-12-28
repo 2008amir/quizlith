@@ -34,9 +34,13 @@ const COMPATIBLE_ENDPOINTS: Record<Exclude<RealProvider, "gemini">, string> = {
 };
 
 const FALLBACK_ORDER: RealProvider[] = ["gemini", "groq", "openrouter", "openai"];
-// A slow provider call is raced against a second one instead of being waited out.
-const HEDGE_AFTER_MS = 4_000;
-const TOTAL_TIMEOUT_MS = 25_000;
+// Tried in turn when the chosen Gemini model is busy or slow: each is a separate
+// service queue, so one being overloaded rarely means all are.
+const GEMINI_BACKUP_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+// A slow call is raced against the next model instead of being waited out.
+const HEDGE_AFTER_MS = 1_500;
+const ESSAY_HEDGE_AFTER_MS = 6_000;
+const TOTAL_TIMEOUT_MS = 22_000;
 
 const SYSTEM_PROMPT = `You are Quizlith, an educational study assistant.
 
@@ -98,7 +102,7 @@ Interpret obvious spelling errors using the academic context (for example "kreb 
 Do not pad the answer, fabricate citations or claim certainty you do not have. Check terminology, quantities and causal claims for consistency, then silently compare the completed answer against every task in your checklist and fill any omissions before returning JSON.
 The 60-word limit applies ONLY to "reasoning", never to "answer". Keep "explanation" to a brief supporting note without duplicating or hiding required content there. Confidence is not a guarantee of correctness.`;
 
-type CallOptions = { prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal };
+type CallOptions = { prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal; model: string };
 
 function systemPrompt(brief: boolean, essay: boolean): string {
   if (essay) return `${SYSTEM_PROMPT}\n\n${ESSAY_INSTRUCTION}`;
@@ -178,7 +182,18 @@ function settings(provider: RealProvider) {
   if (!apiKey) {
     throw new SolveError(`The ${provider} API key is not configured.`);
   }
-  return { apiKey, model: process.env[config.modelEnv] || config.defaultModel };
+  return { apiKey };
+}
+
+type Candidate = { provider: RealProvider; model: string };
+
+function candidates(provider: RealProvider): Candidate[] {
+  const config = PROVIDER_CONFIG[provider];
+  const chosen = process.env[config.modelEnv] || config.defaultModel;
+  const models = provider === "gemini"
+    ? [chosen, ...GEMINI_BACKUP_MODELS.filter((model) => model !== chosen)]
+    : [chosen];
+  return models.map((model) => ({ provider, model }));
 }
 
 async function readFailure(provider: RealProvider, response: Response): Promise<never> {
@@ -216,8 +231,8 @@ function geminiSchema(options: readonly string[]) {
   };
 }
 
-async function callGemini({ prompt, brief, essay, options, signal }: CallOptions): Promise<Answer> {
-  const { apiKey, model } = settings("gemini");
+async function callGemini({ prompt, brief, essay, options, signal, model }: CallOptions): Promise<Answer> {
+  const { apiKey } = settings("gemini");
 
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -256,9 +271,9 @@ async function callGemini({ prompt, brief, essay, options, signal }: CallOptions
 
 async function callCompatible(
   provider: Exclude<RealProvider, "gemini">,
-  { prompt, brief, essay, signal }: CallOptions,
+  { prompt, brief, essay, signal, model }: CallOptions,
 ): Promise<Answer> {
-  const { apiKey, model } = settings(provider);
+  const { apiKey } = settings(provider);
 
   const response = await fetch(COMPATIBLE_ENDPOINTS[provider], {
     method: "POST",
@@ -302,44 +317,65 @@ async function attempt(provider: RealProvider, options: CallOptions): Promise<An
 
 type Request = { prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal | undefined };
 
-// Starts a second identical call when the first is slow or busy; the first answer wins.
-async function solveWith(provider: RealProvider, request: Request): Promise<Answer> {
+// Races the listed models: the next one starts as soon as the latest call fails, or
+// when it is slow. The first valid answer wins and the rest are cancelled.
+async function race(list: Candidate[], request: Request, trace: string[]): Promise<{ answer: Answer; provider: RealProvider }> {
   const settle = new AbortController();
   const signal = AbortSignal.any([
     settle.signal,
     AbortSignal.timeout(TOTAL_TIMEOUT_MS),
     ...(request.signal ? [request.signal] : []),
   ]);
-  const options: CallOptions = { prompt: request.prompt, brief: request.brief, essay: request.essay, options: request.options, signal };
+  const hedgeAfter = request.essay ? ESSAY_HEDGE_AFTER_MS : HEDGE_AFTER_MS;
+  const maxAttempts = list.length + 2;
 
-  const first = attempt(provider, options);
+  return new Promise((resolve, reject) => {
+    let started = 0;
+    let running = 0;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let firstError: unknown;
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const second = new Promise<Answer>((resolve, reject) => {
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      attempt(provider, options).then(resolve, reject);
+    const finish = (settleWith: () => void) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      settle.abort();
+      settleWith();
     };
 
-    timer = setTimeout(start, HEDGE_AFTER_MS);
-    first.catch((error: unknown) => {
-      const retry = error instanceof SolveError && error.retryable && !signal.aborted;
-      if (retry) start();
-      else if (!started) reject(error);
-    });
-  });
+    const launch = () => {
+      if (done || started >= maxAttempts) return;
+      const candidate = list[started % list.length]!;
+      started++;
+      running++;
+      clearTimeout(timer);
+      timer = setTimeout(launch, hedgeAfter);
 
-  try {
-    return await Promise.any([first, second]);
-  } catch (error) {
-    const errors = error instanceof AggregateError ? error.errors : [error];
-    throw errors.find((item) => item instanceof SolveError) ?? errors[0];
-  } finally {
-    clearTimeout(timer);
-    settle.abort();
-  }
+      const options: CallOptions = { prompt: request.prompt, brief: request.brief, essay: request.essay, options: request.options, signal, model: candidate.model };
+      attempt(candidate.provider, options).then(
+        (answer) => finish(() => resolve({ answer, provider: candidate.provider })),
+        (error: unknown) => {
+          running--;
+          if (done) return;
+          trace.push(`${candidate.model}: ${message(error)}`);
+          if (!(firstError instanceof SolveError)) firstError = error;
+          const retryable = error instanceof SolveError && error.retryable;
+          // A model that failed outright is not asked again, but the ones not yet tried are.
+          const canLaunch = !signal.aborted && started < maxAttempts && (retryable || started < list.length);
+          if (canLaunch) {
+            // After every model was busy once, pause briefly before going round again.
+            if (started >= list.length) { clearTimeout(timer); timer = setTimeout(launch, 300); }
+            else launch();
+          } else if (running === 0) {
+            finish(() => reject(firstError));
+          }
+        },
+      );
+    };
+
+    launch();
+  });
 }
 
 function message(error: unknown): string {
@@ -353,6 +389,8 @@ export function resolveProvider(provider: Provider): Provider {
 export async function solveQuestion(
   input: SolveInput,
   signal?: AbortSignal,
+  /** Filled with one line per failed model call, for the admin error log only. */
+  trace: string[] = [],
 ): Promise<SolveResult> {
   // Shortcuts send brief=true, but written answers still need every requested part.
   // No-option questions also use this path even without the website's essay checkbox.
@@ -360,31 +398,15 @@ export async function solveQuestion(
   const request: Request = { prompt: buildPrompt(input), brief: input.brief && !essay, essay, options: input.options, signal };
 
   const selectedProvider = resolveProvider(input.provider);
-  if (selectedProvider !== "multi") {
-    try {
-      const result = await solveWith(selectedProvider, request);
-      return { success: true, ...result, provider: selectedProvider };
-    } catch (error) {
-      return { success: false, error: message(error) };
-    }
-  }
+  const list = selectedProvider !== "multi"
+    ? candidates(selectedProvider)
+    : FALLBACK_ORDER.filter((provider) => process.env[PROVIDER_CONFIG[provider].keyName]).flatMap(candidates);
+  if (!list.length) return { success: false, error: "No AI provider API keys are configured." };
 
-  // Try each provider that has a key, in order.
-  const errors: string[] = [];
-  for (const provider of FALLBACK_ORDER) {
-    if (!process.env[PROVIDER_CONFIG[provider].keyName]) continue;
-    try {
-      const result = await solveWith(provider, request);
-      return { success: true, ...result, provider };
-    } catch (error) {
-      errors.push(message(error));
-    }
+  try {
+    const { answer, provider } = await race(list, request, trace);
+    return { success: true, ...answer, provider };
+  } catch (error) {
+    return { success: false, error: message(error) };
   }
-
-  return {
-    success: false,
-    error: errors.length
-      ? `All configured AI providers failed: ${errors.join(" | ")}`
-      : "No AI provider API keys are configured.",
-  };
 }

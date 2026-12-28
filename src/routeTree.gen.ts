@@ -35,6 +35,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminBillingRouteImport } from './routes/admin/billing'
 import { Route as AdminComplaintsRouteImport } from './routes/admin/complaints'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
+import { Route as AdminErrorsRouteImport } from './routes/admin/errors'
 import { Route as AdminExtensionRouteImport } from './routes/admin/extension'
 import { Route as AdminPurchaseRateRouteImport } from './routes/admin/purchase-rate'
 import { Route as AdminSuggestionsRouteImport } from './routes/admin/suggestions'
@@ -44,6 +45,7 @@ import { Route as AdminSupportIndexRouteImport } from './routes/admin/support/in
 import { Route as AdminSupportUserIdRouteImport } from './routes/admin/support/$userId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
+import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/error-report'
 import { Route as ApiPublicMemberAuthRouteImport } from './routes/api/public/member-auth'
 import { Route as ApiPublicSolveRouteImport } from './routes/api/public/solve'
 
@@ -176,6 +178,11 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminErrorsRoute = AdminErrorsRouteImport.update({
+  id: '/errors',
+  path: '/errors',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminExtensionRoute = AdminExtensionRouteImport.update({
   id: '/extension',
   path: '/extension',
@@ -221,6 +228,11 @@ const ApiPublicAccountRoute = ApiPublicAccountRouteImport.update({
   path: '/api/public/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicErrorReportRoute = ApiPublicErrorReportRouteImport.update({
+  id: '/api/public/error-report',
+  path: '/api/public/error-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMemberAuthRoute = ApiPublicMemberAuthRouteImport.update({
   id: '/api/public/member-auth',
   path: '/api/public/member-auth',
@@ -257,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/errors': typeof AdminErrorsRoute
   '/admin/extension': typeof AdminExtensionRoute
   '/admin/purchase-rate': typeof AdminPurchaseRateRoute
   '/admin/suggestions': typeof AdminSuggestionsRoute
@@ -266,6 +279,7 @@ export interface FileRoutesByFullPath {
   '/admin/support/$userId': typeof AdminSupportUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/member-auth': typeof ApiPublicMemberAuthRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
   '/admin/support/': typeof AdminSupportIndexRoute
@@ -294,6 +308,7 @@ export interface FileRoutesByTo {
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/errors': typeof AdminErrorsRoute
   '/admin/extension': typeof AdminExtensionRoute
   '/admin/purchase-rate': typeof AdminPurchaseRateRoute
   '/admin/suggestions': typeof AdminSuggestionsRoute
@@ -303,6 +318,7 @@ export interface FileRoutesByTo {
   '/admin/support/$userId': typeof AdminSupportUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/member-auth': typeof ApiPublicMemberAuthRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
   '/admin/support': typeof AdminSupportIndexRoute
@@ -334,6 +350,7 @@ export interface FileRoutesById {
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/errors': typeof AdminErrorsRoute
   '/admin/extension': typeof AdminExtensionRoute
   '/admin/purchase-rate': typeof AdminPurchaseRateRoute
   '/admin/suggestions': typeof AdminSuggestionsRoute
@@ -343,6 +360,7 @@ export interface FileRoutesById {
   '/admin/support/$userId': typeof AdminSupportUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/member-auth': typeof ApiPublicMemberAuthRoute
   '/api/public/solve': typeof ApiPublicSolveRoute
   '/admin/support/': typeof AdminSupportIndexRoute
@@ -374,6 +392,7 @@ export interface FileRouteTypes {
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
+    | '/admin/errors'
     | '/admin/extension'
     | '/admin/purchase-rate'
     | '/admin/suggestions'
@@ -383,6 +402,7 @@ export interface FileRouteTypes {
     | '/admin/support/$userId'
     | '/api/auth/$'
     | '/api/public/account'
+    | '/api/public/error-report'
     | '/api/public/member-auth'
     | '/api/public/solve'
     | '/admin/support/'
@@ -411,6 +431,7 @@ export interface FileRouteTypes {
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
+    | '/admin/errors'
     | '/admin/extension'
     | '/admin/purchase-rate'
     | '/admin/suggestions'
@@ -420,6 +441,7 @@ export interface FileRouteTypes {
     | '/admin/support/$userId'
     | '/api/auth/$'
     | '/api/public/account'
+    | '/api/public/error-report'
     | '/api/public/member-auth'
     | '/api/public/solve'
     | '/admin/support'
@@ -450,6 +472,7 @@ export interface FileRouteTypes {
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
+    | '/admin/errors'
     | '/admin/extension'
     | '/admin/purchase-rate'
     | '/admin/suggestions'
@@ -459,6 +482,7 @@ export interface FileRouteTypes {
     | '/admin/support/$userId'
     | '/api/auth/$'
     | '/api/public/account'
+    | '/api/public/error-report'
     | '/api/public/member-auth'
     | '/api/public/solve'
     | '/admin/support/'
@@ -481,6 +505,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicAccountRoute: typeof ApiPublicAccountRoute
+  ApiPublicErrorReportRoute: typeof ApiPublicErrorReportRoute
   ApiPublicMemberAuthRoute: typeof ApiPublicMemberAuthRoute
   ApiPublicSolveRoute: typeof ApiPublicSolveRoute
 }
@@ -669,6 +694,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/errors': {
+      id: '/admin/errors'
+      path: '/errors'
+      fullPath: '/admin/errors'
+      preLoaderRoute: typeof AdminErrorsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/extension': {
       id: '/admin/extension'
       path: '/extension'
@@ -732,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/error-report': {
+      id: '/api/public/error-report'
+      path: '/api/public/error-report'
+      fullPath: '/api/public/error-report'
+      preLoaderRoute: typeof ApiPublicErrorReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/member-auth': {
       id: '/api/public/member-auth'
       path: '/api/public/member-auth'
@@ -779,6 +818,7 @@ interface AdminRouteRouteChildren {
   AdminBillingRoute: typeof AdminBillingRoute
   AdminComplaintsRoute: typeof AdminComplaintsRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminErrorsRoute: typeof AdminErrorsRoute
   AdminExtensionRoute: typeof AdminExtensionRoute
   AdminPurchaseRateRoute: typeof AdminPurchaseRateRoute
   AdminSuggestionsRoute: typeof AdminSuggestionsRoute
@@ -793,6 +833,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminBillingRoute: AdminBillingRoute,
   AdminComplaintsRoute: AdminComplaintsRoute,
   AdminDashboardRoute: AdminDashboardRoute,
+  AdminErrorsRoute: AdminErrorsRoute,
   AdminExtensionRoute: AdminExtensionRoute,
   AdminPurchaseRateRoute: AdminPurchaseRateRoute,
   AdminSuggestionsRoute: AdminSuggestionsRoute,
@@ -824,6 +865,7 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicAccountRoute: ApiPublicAccountRoute,
+  ApiPublicErrorReportRoute: ApiPublicErrorReportRoute,
   ApiPublicMemberAuthRoute: ApiPublicMemberAuthRoute,
   ApiPublicSolveRoute: ApiPublicSolveRoute,
 }

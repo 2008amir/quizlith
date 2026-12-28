@@ -80,7 +80,7 @@ describe('website-owned model and shared answer history', () => {
     mocks.rpc.mockResolvedValueOnce({ data: 'reservation', error: null }).mockResolvedValue({ data: true, error: null });
     mocks.solve.mockResolvedValue({ success: true, answer: 'B. Mars', explanation: 'Mars has oxidized iron.', confidence: 'High', provider: 'groq' });
     await solveForAccount('user', input, undefined, 'browser', test);
-    expect(mocks.solve).toHaveBeenCalledWith({ ...input, provider: 'groq' }, undefined);
+    expect(mocks.solve).toHaveBeenCalledWith({ ...input, provider: 'groq' }, undefined, []);
     expect(mocks.rpc).toHaveBeenCalledWith('complete_member_answer', { p_user_id: 'user', p_request_id: 'reservation', p_question: input.question, p_answer: 'B. Mars', p_explanation: 'Mars has oxidized iron.', p_provider: 'groq', p_confidence: 'High' });
   });
   it('does not generate with a stale client model when the saved choice is unavailable', async () => {

@@ -20,3 +20,5 @@ export const recordWalletEntry=createServerFn({method:'POST'}).inputValidator(wa
  const {error}=await supabaseAdmin.from('wallet_entries').insert({...data,admin_id:user.id});if(error)throw new Error('The transaction could not be recorded.');return {success:true};
 });
 export const getAdminUsers=createServerFn({method:'GET'}).inputValidator(pageSchema.extend({premium:z.boolean()})).handler(async({data})=>{const {adminUsers}=await import('./admin.server');return adminUsers(data.premium,data.page);});
+
+export const getAdminErrors=createServerFn({method:'GET'}).inputValidator(pageSchema).handler(async({data})=>{const {adminErrors}=await import('./error-log.server');return adminErrors(data.page);});

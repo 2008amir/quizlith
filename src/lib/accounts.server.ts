@@ -1,6 +1,7 @@
 import { PROVIDERS, type Provider, type SolveInput } from './quiz';
 import { solveQuestion } from './solve.server';
 import { logAnswerError } from './error-log.server';
+import { answerModels } from './ai-settings.server';
 
 export class AccountError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -75,9 +76,9 @@ async function reserveAndSolve(userId: string, input: SolveInput, signal: AbortS
   let completed = false;
   try {
     // Both website and extension use the saved account choice, never a stale client cache.
-    const { data: profile, error: profileError } = await supabaseAdmin.from('profiles').select('ai_provider').eq('id', userId).single();
+    const [{ data: profile, error: profileError }, models] = await Promise.all([supabaseAdmin.from('profiles').select('ai_provider').eq('id', userId).single(), answerModels()]);
     if (profileError || !profile || !PROVIDERS.includes(profile.ai_provider as Provider)) throw new AccountError('Your AI settings could not be loaded. Please retry.', 503);
-    const result = await solveQuestion({ ...input, provider: profile.ai_provider as Provider }, signal, trace);
+    const result = await solveQuestion({ ...input, provider: profile.ai_provider as Provider }, signal, trace, models);
     if (!result.success || signal?.aborted) return result.success ? { success: false as const, error: 'This request was cancelled.', status: 499 } : result;
     const { data: finished, error: finishError } = await supabaseAdmin.rpc('complete_member_answer', { p_user_id: userId, p_request_id: reservation, p_question: input.question, p_answer: result.answer, p_explanation: result.explanation, p_provider: result.provider, p_confidence: result.confidence });
     if (finishError || !finished) throw new AccountError('The answer could not be saved. Please try again.', 503);

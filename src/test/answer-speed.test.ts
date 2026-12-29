@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { solveQuestion } from "@/lib/solve.server";
+import { solveQuestion as solve } from "@/lib/solve.server";
+
+const lite = { essay: "gemini-3.5-flash-lite", mcq: "gemini-3.5-flash-lite" } as const;
+const solveQuestion = (value: Parameters<typeof solve>[0], signal?: AbortSignal, trace?: string[]) => solve(value, signal, trace, lite);
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 

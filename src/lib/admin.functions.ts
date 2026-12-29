@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { aiModelChangeSchema } from './ai-models';
 import { billingSchema,walletSchema,reportSchema } from './admin';
 export const getAdminAccess=createServerFn({method:'GET'}).handler(async()=>{const {adminAccess}=await import('./admin.server');return adminAccess();});
 export const getBillingPlans=createServerFn({method:'GET'}).handler(async()=>{const {billingPlans}=await import('./admin.server');return billingPlans();});
@@ -22,3 +23,6 @@ export const recordWalletEntry=createServerFn({method:'POST'}).inputValidator(wa
 export const getAdminUsers=createServerFn({method:'GET'}).inputValidator(pageSchema.extend({premium:z.boolean()})).handler(async({data})=>{const {adminUsers}=await import('./admin.server');return adminUsers(data.premium,data.page);});
 
 export const getAdminErrors=createServerFn({method:'GET'}).inputValidator(pageSchema).handler(async({data})=>{const {adminErrors}=await import('./error-log.server');return adminErrors(data.page);});
+
+export const getAiSettings=createServerFn({method:'GET'}).handler(async()=>{const {adminAiModels}=await import('./ai-settings.server');return adminAiModels();});
+export const saveAiSettings=createServerFn({method:'POST'}).inputValidator(aiModelChangeSchema).handler(async({data})=>{const {saveAiModels}=await import('./ai-settings.server');return saveAiModels(data);});

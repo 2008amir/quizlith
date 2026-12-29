@@ -1,5 +1,6 @@
 // Multi-provider AI engine. Each provider uses its own key, stored as a project secret.
 
+import { DEFAULT_FALLBACK_MODEL, DEFAULT_MODELS, type AiModels } from "./ai-models";
 import type { Provider, SolveInput, SolveResult } from "./quiz";
 
 type RealProvider = Exclude<Provider, "multi">;
@@ -7,12 +8,12 @@ type Answer = { answer: string; explanation: string; confidence: string };
 
 const PROVIDER_CONFIG: Record<
   RealProvider,
-  { keyName: string; modelEnv: string; defaultModel: string }
+  { keyName: string; modelEnv?: string; defaultModel: string }
 > = {
   gemini: {
     keyName: "GEMINI_API_KEY",
-    modelEnv: "GEMINI_MODEL",
-    defaultModel: "gemini-3.5-flash-lite",
+    // The model itself is chosen by an admin on the AI setting page.
+    defaultModel: DEFAULT_FALLBACK_MODEL,
   },
   openai: { keyName: "OPENAI_API_KEY", modelEnv: "OPENAI_MODEL", defaultModel: "gpt-6.3-astra" },
   openrouter: {
@@ -36,10 +37,12 @@ const COMPATIBLE_ENDPOINTS: Record<Exclude<RealProvider, "gemini">, string> = {
 const FALLBACK_ORDER: RealProvider[] = ["gemini", "groq", "openrouter", "openai"];
 // Tried in turn when the chosen Gemini model is busy or slow: each is a separate
 // service queue, so one being overloaded rarely means all are.
-const GEMINI_BACKUP_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+const GEMINI_BACKUP_MODELS = [DEFAULT_FALLBACK_MODEL, "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 // A slow call is raced against the next model instead of being waited out.
 const HEDGE_AFTER_MS = 1_500;
 const ESSAY_HEDGE_AFTER_MS = 6_000;
+// This model normally needs longer, so it is given a fair chance before the fallback joins in.
+const SLOW_MODEL_HEDGE_MS: Record<string, number> = { "gemini-3.6-flash": 9_000 };
 const TOTAL_TIMEOUT_MS = 22_000;
 
 const SYSTEM_PROMPT = `You are Quizlith, an educational study assistant.
@@ -102,7 +105,7 @@ Interpret obvious spelling errors using the academic context (for example "kreb 
 Do not pad the answer, fabricate citations or claim certainty you do not have. Check terminology, quantities and causal claims for consistency, then silently compare the completed answer against every task in your checklist and fill any omissions before returning JSON.
 The 60-word limit applies ONLY to "reasoning", never to "answer". Keep "explanation" to a brief supporting note without duplicating or hiding required content there. Confidence is not a guarantee of correctness.`;
 
-type CallOptions = { prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal; model: string };
+type CallOptions = { question: string; prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal; model: string };
 
 function systemPrompt(brief: boolean, essay: boolean): string {
   if (essay) return `${SYSTEM_PROMPT}\n\n${ESSAY_INSTRUCTION}`;
@@ -187,9 +190,9 @@ function settings(provider: RealProvider) {
 
 type Candidate = { provider: RealProvider; model: string };
 
-function candidates(provider: RealProvider): Candidate[] {
+function candidates(provider: RealProvider, geminiModel: string): Candidate[] {
   const config = PROVIDER_CONFIG[provider];
-  const chosen = process.env[config.modelEnv] || config.defaultModel;
+  const chosen = provider === "gemini" ? geminiModel : (config.modelEnv && process.env[config.modelEnv]) || config.defaultModel;
   const models = provider === "gemini"
     ? [chosen, ...GEMINI_BACKUP_MODELS.filter((model) => model !== chosen)]
     : [chosen];
@@ -269,6 +272,36 @@ async function callGemini({ prompt, brief, essay, options, signal, model }: Call
   return parseAIResponse(text);
 }
 
+// Decision models score the supplied options instead of writing text, so they
+// return only a choice; option numbers stand in for the option text.
+async function callDecision({ question, options, signal, model }: CallOptions): Promise<Answer> {
+  const { apiKey } = settings("gemini");
+  if (options.length < 2 || options.length > 255) throw new SolveError("This question does not have a usable list of options.");
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/decisions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      model,
+      input: question,
+      questions: {
+        answer: {
+          type: "choice",
+          instructions: "Which option correctly answers this examination question? Use the standard textbook or official definition, and respect words such as NOT, EXCEPT, ALL and BEST.",
+          criteria: Object.fromEntries(options.map((option, index) => [`option_${index + 1}`, option])),
+        },
+      },
+    }),
+    signal,
+  });
+  if (!response.ok) await readFailure("gemini", response);
+  const result = asRecord(asRecord(asRecord(await response.json())["answers"])["answer"]);
+  const index = Number(/^option_(\d+)$/.exec(String(result["choice"]))?.[1]) - 1;
+  const answer = options[index];
+  if (answer === undefined) throw new SolveError("The AI returned an answer in an unexpected format.");
+  const sure = Number(result["confidence"]);
+  return { answer, explanation: "", confidence: sure >= 0.8 ? "High" : sure >= 0.5 ? "Medium" : "Low" };
+}
+
 async function callCompatible(
   provider: Exclude<RealProvider, "gemini">,
   { prompt, brief, essay, signal, model }: CallOptions,
@@ -305,7 +338,7 @@ async function callCompatible(
 async function attempt(provider: RealProvider, options: CallOptions): Promise<Answer> {
   try {
     const answer = provider === "gemini"
-      ? await callGemini(options)
+      ? await (options.model.startsWith("gemini-decision-") ? callDecision(options) : callGemini(options))
       : await callCompatible(provider, options);
     return validateAnswerOptions(answer, options.options);
   } catch (error) {
@@ -316,7 +349,7 @@ async function attempt(provider: RealProvider, options: CallOptions): Promise<An
   }
 }
 
-type Request = { prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal | undefined };
+type Request = { question: string; prompt: string; brief: boolean; essay: boolean; options: string[]; signal: AbortSignal | undefined };
 
 // Races the listed models: the next one starts as soon as the latest call fails, or
 // when it is slow. The first valid answer wins and the rest are cancelled.
@@ -351,9 +384,9 @@ async function race(list: Candidate[], request: Request, trace: string[]): Promi
       started++;
       running++;
       clearTimeout(timer);
-      timer = setTimeout(launch, hedgeAfter);
+      timer = setTimeout(launch, SLOW_MODEL_HEDGE_MS[candidate.model] ?? hedgeAfter);
 
-      const options: CallOptions = { prompt: request.prompt, brief: request.brief, essay: request.essay, options: request.options, signal, model: candidate.model };
+      const options: CallOptions = { question: request.question, prompt: request.prompt, brief: request.brief, essay: request.essay, options: request.options, signal, model: candidate.model };
       attempt(candidate.provider, options).then(
         (answer) => finish(() => resolve({ answer, provider: candidate.provider })),
         (error: unknown) => {
@@ -379,6 +412,19 @@ async function race(list: Candidate[], request: Request, trace: string[]): Promi
   });
 }
 
+// The website shows why an option is right, which a Decision model cannot say.
+// The choice is already made, so only the explanation is taken from this call.
+async function explain(input: SolveInput, answer: string, request: Request, trace: string[]): Promise<string> {
+  if (!process.env["GEMINI_API_KEY"]) return "";
+  try {
+    const prompt = buildPrompt({ ...input, options: [answer] });
+    const result = await race(candidates("gemini", DEFAULT_FALLBACK_MODEL), { ...request, prompt: `${prompt}\n\nThe answer has already been chosen. Explain it.`, options: [answer] }, trace);
+    return result.answer.explanation;
+  } catch {
+    return "";
+  }
+}
+
 function message(error: unknown): string {
   return error instanceof SolveError ? error.message : "The AI could not generate an answer.";
 }
@@ -392,20 +438,23 @@ export async function solveQuestion(
   signal?: AbortSignal,
   /** Filled with one line per failed model call, for the admin error log only. */
   trace: string[] = [],
+  models: AiModels = DEFAULT_MODELS,
 ): Promise<SolveResult> {
   // Shortcuts send brief=true, but written answers still need every requested part.
   // No-option questions also use this path even without the website's essay checkbox.
   const essay = input.type === "essay" || input.options.length === 0;
-  const request: Request = { prompt: buildPrompt(input), brief: input.brief && !essay, essay, options: input.options, signal };
+  const request: Request = { question: input.question, prompt: buildPrompt(input), brief: input.brief && !essay, essay, options: input.options, signal };
 
+  const geminiModel = essay ? models.essay : models.mcq;
   const selectedProvider = resolveProvider(input.provider);
   const list = selectedProvider !== "multi"
-    ? candidates(selectedProvider)
-    : FALLBACK_ORDER.filter((provider) => process.env[PROVIDER_CONFIG[provider].keyName]).flatMap(candidates);
+    ? candidates(selectedProvider, geminiModel)
+    : FALLBACK_ORDER.filter((provider) => process.env[PROVIDER_CONFIG[provider].keyName]).flatMap((provider) => candidates(provider, geminiModel));
   if (!list.length) return { success: false, error: "No AI provider API keys are configured." };
 
   try {
     const { answer, provider } = await race(list, request, trace);
+    if (!answer.explanation && !request.brief && !essay) answer.explanation = await explain(input, answer.answer, request, trace);
     return { success: true, ...answer, provider };
   } catch (error) {
     return { success: false, error: message(error) };

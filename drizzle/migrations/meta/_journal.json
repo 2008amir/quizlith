@@ -148,6 +148,13 @@
       "when": 1798471799493,
       "tag": "0020_answer_error_log",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798583877779,
+      "tag": "0021_ai_model_settings",
+      "breakpoints": true
     }
   ]
 }

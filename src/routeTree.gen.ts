@@ -32,6 +32,7 @@ import { Route as MemberSettingsRouteImport } from './routes/_member/settings'
 import { Route as MemberSupportRouteImport } from './routes/_member/support'
 import { Route as MemberUsageRouteImport } from './routes/_member/usage'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAiSettingRouteImport } from './routes/admin/ai-setting'
 import { Route as AdminBillingRouteImport } from './routes/admin/billing'
 import { Route as AdminComplaintsRouteImport } from './routes/admin/complaints'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
@@ -163,6 +164,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminAiSettingRoute = AdminAiSettingRouteImport.update({
+  id: '/ai-setting',
+  path: '/ai-setting',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminBillingRoute = AdminBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof MemberSettingsRoute
   '/support': typeof MemberSupportRoute
   '/usage': typeof MemberUsageRoute
+  '/admin/ai-setting': typeof AdminAiSettingRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -305,6 +312,7 @@ export interface FileRoutesByTo {
   '/settings': typeof MemberSettingsRoute
   '/support': typeof MemberSupportRoute
   '/usage': typeof MemberUsageRoute
+  '/admin/ai-setting': typeof AdminAiSettingRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -347,6 +355,7 @@ export interface FileRoutesById {
   '/_member/settings': typeof MemberSettingsRoute
   '/_member/support': typeof MemberSupportRoute
   '/_member/usage': typeof MemberUsageRoute
+  '/admin/ai-setting': typeof AdminAiSettingRoute
   '/admin/billing': typeof AdminBillingRoute
   '/admin/complaints': typeof AdminComplaintsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/usage'
+    | '/admin/ai-setting'
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
@@ -428,6 +438,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/support'
     | '/usage'
+    | '/admin/ai-setting'
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
@@ -469,6 +480,7 @@ export interface FileRouteTypes {
     | '/_member/settings'
     | '/_member/support'
     | '/_member/usage'
+    | '/admin/ai-setting'
     | '/admin/billing'
     | '/admin/complaints'
     | '/admin/dashboard'
@@ -673,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/ai-setting': {
+      id: '/admin/ai-setting'
+      path: '/ai-setting'
+      fullPath: '/admin/ai-setting'
+      preLoaderRoute: typeof AdminAiSettingRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/billing': {
       id: '/admin/billing'
       path: '/billing'
@@ -815,6 +834,7 @@ const MemberRouteRouteWithChildren = MemberRouteRoute._addFileChildren(
 )
 
 interface AdminRouteRouteChildren {
+  AdminAiSettingRoute: typeof AdminAiSettingRoute
   AdminBillingRoute: typeof AdminBillingRoute
   AdminComplaintsRoute: typeof AdminComplaintsRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
@@ -830,6 +850,7 @@ interface AdminRouteRouteChildren {
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminAiSettingRoute: AdminAiSettingRoute,
   AdminBillingRoute: AdminBillingRoute,
   AdminComplaintsRoute: AdminComplaintsRoute,
   AdminDashboardRoute: AdminDashboardRoute,

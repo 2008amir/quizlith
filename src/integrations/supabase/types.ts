@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_settings: {
+        Row: {
+          essay_model: string
+          id: boolean
+          mcq_model: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          essay_model?: string
+          id?: boolean
+          mcq_model?: string
+          updated_at?: string
+        }
+        Update: {
+          essay_model?: string
+          id?: boolean
+          mcq_model?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       answer_browser_accounts: {
         Row: {
           browser_id: string

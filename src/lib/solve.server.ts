@@ -310,7 +310,8 @@ async function attempt(provider: RealProvider, options: CallOptions): Promise<An
     return validateAnswerOptions(answer, options.options);
   } catch (error) {
     if (error instanceof SolveError) throw error;
-    console.error(`${provider} call failed:`, error);
+    // A call cancelled because another model answered first is not a failure worth logging.
+    if (!options.signal.aborted) console.error(`${provider} call failed:`, error);
     throw new SolveError(`${provider} took too long or could not be reached.`, true);
   }
 }

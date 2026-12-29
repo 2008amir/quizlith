@@ -56,3 +56,6 @@ use the editor.
 
 - Vercel builds and serves the app's own static pages; only `/_serverFn/*` and `/api/*` are rewritten to the published Lovable origin, and the Vercel build sets `VITE_CLIENT_ONLY=1` so the app renders in the browser. Why: Vercel never holds a private key, while sessions, role verification and privileged data stay in Lovable Cloud.
 - Live changes use data-free private Broadcast doorbells, authorized by short-lived random topics issued from verified member sessions and current roles; browser clients only refetch through existing server functions. Why: app-owned accounts must not gain direct access to private tables or publish forged changes.
+
+- Failed answers are recorded in the service-role-only `answer_errors` table through `src/lib/error-log.server.ts`: the server logs its own failures, and the extension reports the ones the server cannot see to `/api/public/error-report`. Why: the admin error log must show every failure, including lost connections.
+- A busy or slow AI model is raced against the provider's backup models in `src/lib/solve.server.ts` rather than waited out. Why: one overloaded model must not fail or delay an answer.
